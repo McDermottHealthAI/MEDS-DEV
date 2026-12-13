@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCompute, parseStatus, toRow } from "./normalize";
+import { describeSubset, parseCompute, parseStatus, parseSubset, toRow } from "./normalize";
 
 const ctx = { id: "accepted:1", source: "accepted" as const, sourceRef: "test" };
 const blob = (extra: Record<string, unknown> = {}) => ({
@@ -81,5 +81,96 @@ describe("toRow with compute and status", () => {
     expect(toRow(blob({ result: {}, status: { failed: true } }), ctx).problems).toEqual([]);
     expect(toRow(blob({ result: {}, status: { unsupported: true } }), ctx).problems).toEqual([]);
     expect(toRow(blob({ result: {} }), ctx).problems).toEqual(["`result` holds no metrics"]);
+  });
+});
+
+// Synthetic counts, in the shape of MEDS-DEV's `evaluation_subset` block (src/MEDS_DEV/evaluation/subset.py).
+const SUBSET = { selection: "balanced", seed: 0, n_samples: 40, n_positive: 20, of_n_samples: 421, of_n_positive: 40 };
+
+describe("parseSubset", () => {
+  it("reads a valid block, in camelCase", () => {
+    const problems: string[] = [];
+    expect(parseSubset(SUBSET, problems)).toEqual({
+      selection: "balanced",
+      seed: 0,
+      nSamples: 40,
+      nPositive: 20,
+      ofNSamples: 421,
+      ofNPositive: 40,
+      valid: true,
+    });
+    expect(parseSubset({ ...SUBSET, selection: "stratified", n_positive: 4, n_samples: 42 }, problems)?.valid).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
+  it("is undefined without a block", () => {
+    const problems: string[] = [];
+    expect(parseSubset(undefined, problems)).toBeUndefined();
+    expect(parseSubset(null, problems)).toBeUndefined();
+    expect(problems).toEqual([]);
+  });
+
+  it("reports a malformed block, and keeps it as an (invalid) subset", () => {
+    const problems: string[] = [];
+    const { seed: _seed, ...noSeed } = SUBSET;
+    expect(parseSubset({ ...noSeed, selection: "first_40", n_samples: 40.5, subject_ids: [1] }, problems)).toEqual({
+      nPositive: 20,
+      ofNSamples: 421,
+      ofNPositive: 40,
+      valid: false,
+    });
+    expect(problems).toEqual([
+      "evaluation_subset has unexpected keys: subject_ids",
+      "evaluation_subset is missing keys: seed",
+      "evaluation_subset.selection must be one of balanced, stratified",
+      "evaluation_subset.n_samples must be a non-negative integer",
+    ]);
+    expect(parseSubset("40 of 421", problems)).toEqual({ valid: false });
+    expect(problems.at(-1)).toBe("`evaluation_subset` is not an object");
+    expect(parseSubset({ ...SUBSET, seed: -1 }, problems)?.valid).toBe(false);
+    expect(parseSubset({ ...SUBSET, of_n_positive: true }, problems)?.valid).toBe(false);
+  });
+
+  it("checks the counts as MEDS-DEV does", () => {
+    const bad = [
+      { n_positive: 41 }, // n_positive > n_samples
+      { of_n_positive: 500 }, // of_n_positive > of_n_samples
+      { n_samples: 500 }, // n_samples > of_n_samples
+      { n_positive: 30, n_samples: 60, of_n_positive: 25 }, // n_positive > of_n_positive
+      { n_samples: 40, n_positive: 0, of_n_samples: 60, of_n_positive: 40 }, // 40 negatives of only 20
+    ];
+    for (const b of bad) {
+      const problems: string[] = [];
+      expect(parseSubset({ ...SUBSET, ...b }, problems)?.valid, JSON.stringify(b)).toBe(false);
+      expect(problems).toEqual([expect.stringMatching(/^evaluation_subset counts are inconsistent/)]);
+    }
+  });
+});
+
+describe("toRow with evaluation_subset", () => {
+  it("puts the block on the row", () => {
+    const row = toRow(blob({ evaluation_subset: SUBSET }), ctx);
+    expect(row.subset).toMatchObject({ nSamples: 40, ofNSamples: 421, valid: true });
+    expect(row.problems).toEqual([]);
+    expect(toRow(blob(), ctx).subset).toBeUndefined();
+  });
+
+  it("flags a malformed block but still marks the row as a subset result", () => {
+    const row = toRow(blob({ evaluation_subset: { ...SUBSET, n_positive: 41 } }), ctx);
+    expect(row.subset?.valid).toBe(false);
+    expect(row.problems).toHaveLength(1);
+  });
+});
+
+describe("describeSubset", () => {
+  it("labels and explains a subset result", () => {
+    const problems: string[] = [];
+    expect(describeSubset(parseSubset(SUBSET, problems)!)).toEqual({
+      label: "subset 40/421",
+      text:
+        "Evaluated on 40 of 421 held-out prediction times (20 of 40 positives), balanced selection, seed 0. " +
+        "Not comparable with whole-test-set results; AUROC only roughly. Left out of rankings and averages.",
+    });
+    expect(describeSubset({ valid: false }).label).toBe("subset (invalid)");
   });
 });

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
+import { describeSubset } from "../data/normalize";
 import type { ResultRow } from "../data/types";
 import { RowBadges, fmt } from "./Badges";
 import { useModelLabel } from "./ModelPill";
@@ -58,6 +59,12 @@ export function ResultDrawer({
           {modelLabel !== row.model && <>{modelLabel} </>}
           <code>{row.model}</code>
         </dd>
+        {row.subset && (
+          <>
+            <dt>Evaluated on</dt>
+            <dd>{describeSubset(row.subset).text}</dd>
+          </>
+        )}
         <dt>Version</dt>
         <dd>
           <code>{row.version}</code>

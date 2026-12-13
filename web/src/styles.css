@@ -170,6 +170,7 @@ a.model-pill--link:hover { text-decoration: underline; text-underline-offset: 2p
 .badge.pending { background: #fff1c2; color: #6b4a00; }
 .badge.local { background: #e8e3fb; color: #3d2a8a; }
 .badge.askmeds { background: #dff3e4; color: #14532d; }
+.badge.subset { background: #fde8d4; color: #7a3a00; }
 .badge.unregistered, .badge--unregistered, .badge.demo, .badge--demo, .badge--policy { background: var(--ifm-color-emphasis-200); color: var(--ifm-color-emphasis-800); }
 .badge--policy { font-weight: 500; }
 .badge.problem { background: #fde2e2; color: #8a1c1c; }
@@ -219,6 +220,9 @@ a.model-pill--link:hover { text-decoration: underline; text-underline-offset: 2p
 .heatmap .cell:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: -2px; }
 .heatmap .cell.empty, .heatmap .cell.null { background: var(--surface-alt); color: var(--muted); cursor: default; font-weight: 400; }
 .heatmap .cell.null { cursor: pointer; }
+.heatmap .subset-value { font-style: italic; }
+.heatmap .subset-value sup { margin-left: 0.15rem; font-style: normal; font-weight: 600; color: #7a3a00; }
+html[data-theme="dark"] .heatmap .subset-value sup { color: #ffc999; }
 .heatmap sup { font-size: var(--fs-xs); margin-left: 2px; }
 .heatmap .cell--mean { cursor: default; }
 .heatmap .cell__spread { display: block; font-size: var(--fs-xs); font-weight: 400; opacity: 0.85; }
@@ -531,6 +535,7 @@ html[data-theme="dark"] .navbar__logo img { filter: invert(1) hue-rotate(180deg)
 html[data-theme="dark"] .badge.pending, html[data-theme="dark"] .badge.cov-related, html[data-theme="dark"] .coverage__pending { background: #4a3b12; color: #ffe08a; }
 html[data-theme="dark"] .badge.local, html[data-theme="dark"] .badge.cov-in_development { background: #322a55; color: #d4caff; }
 html[data-theme="dark"] .badge.askmeds, html[data-theme="dark"] .badge.cov-equivalent { background: #1d3b27; color: #a6e3b8; }
+html[data-theme="dark"] .badge.subset { background: #4a2c12; color: #ffc999; }
 html[data-theme="dark"] .badge.problem, html[data-theme="dark"] .problems { background: #4a1f1f; color: #ffb4b4; }
 html[data-theme="dark"] .coverage__cell--covered { background: #23362a; }
 html[data-theme="dark"] .debug .warning, html[data-theme="dark"] .check--warn { color: #f0b952; }

@@ -2,7 +2,7 @@
  * Turning raw JSON from any source into `ResultRow`s. Pure functions only: easy to unit-test and to
  * call from the browser console (`__MEDS_DEV__.normalize`).
  */
-import type { Compute, ComputeJob, EntityKind, MetricTable, Registry, ResultRow, ResultStatus, SourceKind } from "./types";
+import type { Compute, ComputeJob, EntityKind, EvaluationSubset, MetricTable, Registry, ResultRow, ResultStatus, SourceKind } from "./types";
 
 /** Ask-MEDS (package `unearth-ai`) stamps its results with this version prefix and model name. */
 export const ASK_MEDS_VERSION_PREFIX = "unearth-ai";
@@ -151,6 +151,73 @@ export function parseStatus(status: unknown, problems: string[]): ResultStatus |
   return Object.keys(out).length ? out : undefined;
 }
 
+export const SUBSET_SELECTIONS = ["balanced", "stratified"];
+const SUBSET_COUNTS: [raw: string, key: Exclude<keyof EvaluationSubset, "selection" | "valid">][] = [
+  ["seed", "seed"],
+  ["n_samples", "nSamples"],
+  ["n_positive", "nPositive"],
+  ["of_n_samples", "ofNSamples"],
+  ["of_n_positive", "ofNPositive"],
+];
+
+/**
+ * A result's optional `evaluation_subset` block (see `EvaluationSubset`), with the checks of MEDS-DEV's
+ * `validate_subset_block`. A block that fails them is reported, and still returned (`valid: false`, with the
+ * fields that read fine): a result that says it is on a subset is never taken for a whole-split one.
+ */
+export function parseSubset(block: unknown, problems: string[]): EvaluationSubset | undefined {
+  if (block === undefined || block === null) return undefined;
+  if (!isRecord(block)) {
+    problems.push("`evaluation_subset` is not an object");
+    return { valid: false };
+  }
+  const before = problems.length;
+  const out: EvaluationSubset = { valid: false };
+  const unknown = Object.keys(block).filter((k) => k !== "selection" && !SUBSET_COUNTS.some(([raw]) => raw === k));
+  if (unknown.length) problems.push(`evaluation_subset has unexpected keys: ${unknown.sort().join(", ")}`);
+  const missing = ["selection", ...SUBSET_COUNTS.map(([raw]) => raw)].filter((k) => !(k in block));
+  if (missing.length) problems.push(`evaluation_subset is missing keys: ${missing.join(", ")}`);
+  if ("selection" in block) {
+    if (typeof block.selection === "string" && SUBSET_SELECTIONS.includes(block.selection)) out.selection = block.selection;
+    else problems.push(`evaluation_subset.selection must be one of ${SUBSET_SELECTIONS.join(", ")}`);
+  }
+  for (const [raw, key] of SUBSET_COUNTS) {
+    if (!(raw in block)) continue;
+    const v = block[raw];
+    if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) out[key] = v;
+    else problems.push(`evaluation_subset.${raw} must be a non-negative integer`);
+  }
+  const { nSamples: n, nPositive: pos, ofNSamples: ofN, ofNPositive: ofPos } = out;
+  if (n !== undefined && pos !== undefined && ofN !== undefined && ofPos !== undefined)
+    if (!(pos <= n && pos <= ofPos && n - pos <= ofN - ofPos && ofPos <= ofN))
+      problems.push(
+        "evaluation_subset counts are inconsistent: need n_positive <= n_samples, n_positive <= of_n_positive, " +
+          "n_samples - n_positive <= of_n_samples - of_n_positive and of_n_positive <= of_n_samples",
+      );
+  out.valid = problems.length === before;
+  return out;
+}
+
+/**
+ * How a subset result is marked: a short `label` for its badge (`subset 40/421`) and the `text` of its tooltip
+ * and of the result drawer.
+ */
+export function describeSubset(s: EvaluationSubset): { label: string; text: string } {
+  const caveat = "Not comparable with whole-test-set results; AUROC only roughly. Left out of rankings and averages.";
+  const { selection, seed, nSamples: n, nPositive: pos, ofNSamples: ofN, ofNPositive: ofPos } = s;
+  if (!s.valid || [selection, seed, n, pos, ofN, ofPos].some((v) => v === undefined))
+    return {
+      label: "subset (invalid)",
+      text: `Evaluated on a subset of the held-out split, but its \`evaluation_subset\` block is malformed (see the problems). ${caveat}`,
+    };
+  return {
+    label: `subset ${n}/${ofN}`,
+    text:
+      `Evaluated on ${n} of ${ofN} held-out prediction times (${pos} of ${ofPos} positives), ${selection} selection, ` +
+      `seed ${seed}. ${caveat}`,
+  };
+}
+
 export interface RowContext {
   id: string;
   source: SourceKind;
@@ -195,6 +262,7 @@ export function toRow(raw: unknown, ctx: RowContext): ResultRow {
   const noMetricsExpected = status?.failed || status?.unsupported;
   problems.push(...metricProblems.filter((p) => !(noMetricsExpected && p === "`result` holds no metrics")));
   const compute = parseCompute(obj.compute, problems);
+  const subset = parseSubset(obj.evaluation_subset, problems);
   return {
     ...ctx,
     dataset,
@@ -205,6 +273,7 @@ export function toRow(raw: unknown, ctx: RowContext): ResultRow {
     metrics,
     ...(compute && { compute }),
     ...(status && { status }),
+    ...(subset && { subset }),
     askMeds: isAskMeds(version, model),
     isDemo: isDemoDataset(dataset),
     unregistered: [],

@@ -1,4 +1,5 @@
-import type { ResultRow, SourceKind } from "../data/types";
+import { describeSubset } from "../data/normalize";
+import type { EvaluationSubset, ResultRow, SourceKind } from "../data/types";
 
 /** Text badges: identity is never carried by color alone. */
 export function SourceBadge({ source }: { source: SourceKind }) {
@@ -40,10 +41,22 @@ export function ProblemBadge({ problems }: { problems: string[] }) {
   );
 }
 
+/** A result evaluated on a subset of the held-out split (`evaluation_subset`): not comparable, not ranked. */
+export function SubsetBadge({ subset }: { subset?: EvaluationSubset }) {
+  if (!subset) return null;
+  const { label, text } = describeSubset(subset);
+  return (
+    <span className="badge subset" title={text}>
+      {label}
+    </span>
+  );
+}
+
 export function RowBadges({ row }: { row: ResultRow }) {
   return (
     <>
       <SourceBadge source={row.source} />
+      <SubsetBadge subset={row.subset} />
       {row.askMeds && <AskMedsBadge />}
       <UnregisteredBadge kinds={row.unregistered} />
       <ProblemBadge problems={row.problems} />

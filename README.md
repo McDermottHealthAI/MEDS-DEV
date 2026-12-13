@@ -90,8 +90,15 @@ current release.
 - **Demo datasets** (`MIMIC-IV-demo`, …) get their own tab, so they are never ranked against the full dataset.
 - **Pending and local results** get their own leaderboard rows (`model [pending]`), so they never mix with an
     accepted model's score.
+- **Results on a subset of the held-out split** (an `evaluation_subset` block, e.g. 20 positives and 20 negatives
+    chosen by MEDS-DEV for an expensive generative model) get a `subset 40/421` badge whose tooltip, and the result
+    drawer, give the counts, selection and seed. Their metrics are not comparable with whole-split ones (a balanced
+    subset has 50% prevalence), so they never count in a ranking, mean, head-to-head, pairwise comparison, cost point
+    or weakness rank. They are listed in the results tables and shown, marked and unranked, in a leaderboard cell
+    that has no whole-split result. A malformed block is flagged as a problem and the result still counts as a subset one.
 - **Newest result:** of several results for the same dataset, task and model, every view uses the newest by
-    `timestamp`; on a tie (a resubmission of the same run, e.g. to add its `compute` block) the later submission wins:
+    `timestamp`, except that a whole-split result always comes before a subset one, whatever their timestamps; on a
+    tie (a resubmission of the same run, e.g. to add its `compute` block) the later submission wins:
     the higher issue number, then the higher batch entry ([`web/src/data/recency.ts`](web/src/data/recency.ts)).
 - **Ranking:** each task is ranked separately, with ties sharing a rank. The leaderboard is ordered by mean
     rank. A task where a model has no result, or only `NaN`, counts as last place on that task.

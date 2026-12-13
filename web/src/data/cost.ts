@@ -14,9 +14,10 @@
  * "amortized" is the same as "total" (memory is not spread over tasks). The table shows both jobs' peaks apart.
  *
  * `sharedBy` (amortized) counts the model's results on the dataset newest per task, with or without a metric
- * value: a run that ended unsupported or failed after the shared job still used it.
+ * value: a run that ended unsupported or failed after the shared job still used it, and so did one evaluated on a
+ * subset of the held-out split (`evaluation_subset`), which is otherwise left out of this view.
  */
-import { entryKey, higherIsBetter, metricValue } from "./leaderboard";
+import { comparableValue, entryKey, higherIsBetter } from "./leaderboard";
 import { isNewer } from "./recency";
 import type { ComputeJob, ResultRow, SourceKind } from "./types";
 
@@ -182,7 +183,9 @@ export function costView(
     const all = [...byUnit.values()];
     const perDataset = new Map<string, number>();
     for (const r of all) perDataset.set(r.dataset, (perDataset.get(r.dataset) ?? 0) + 1);
-    const shown = opts.tasks ? all.filter((r) => opts.tasks?.has(r.task)) : all;
+    // A result on a subset of the held-out split costs less and scores on another scale: it still shares the
+    // dataset's job above, but is left out of the model's numbers (see `comparableValue`).
+    const shown = all.filter((r) => !r.subset && (!opts.tasks || opts.tasks.has(r.task)));
     if (!shown.length) continue;
 
     const costs: number[] = [];
@@ -190,7 +193,7 @@ export function costView(
     const values: number[] = [];
     const datasets = new Set<string>();
     for (const r of shown) {
-      const v = metricValue(r, weighting, metric);
+      const v = comparableValue(r, weighting, metric);
       if (typeof v !== "number") continue;
       values.push(v);
       const c = resultCost(r, opts.axis, opts.basis, perDataset.get(r.dataset) ?? 1);

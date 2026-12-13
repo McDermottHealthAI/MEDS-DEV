@@ -158,3 +158,20 @@ describe("pairwise on equal timestamps", () => {
     }
   });
 });
+
+// Synthetic counts, as parsed from MEDS-DEV's `evaluation_subset` block.
+const SUBSET = { selection: "balanced", seed: 0, nSamples: 40, nPositive: 20, ofNSamples: 421, ofNPositive: 40, valid: true };
+
+describe("pairwise with results on a subset of the held-out split", () => {
+  it("leaves them out, and never lets a newer one replace an older whole-split result", () => {
+    const rows = [
+      row("a", "t0", 0.8, { ts: "2025-01-01T00:00:00Z" }),
+      { ...row("a", "t0", 0.1, { ts: "2026-06-01T00:00:00Z" }), subset: SUBSET },
+      row("b", "t0", 0.7),
+      { ...row("g", "t0", 0.99), subset: SUBSET },
+    ];
+    const p = pairwise(rows, W, M, { order: ["a", "b"], draws: 10 });
+    expect(p.models.map((m) => m.key)).toEqual(["a", "b"]);
+    expect(p.cells[0][1]!.observed).toBeCloseTo(0.1);
+  });
+});
