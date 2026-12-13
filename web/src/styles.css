@@ -1045,3 +1045,6 @@ html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .wk-pos { position: relative; display: inline-block; width: 4rem; height: 0.55rem; border-radius: 999px; background: var(--ifm-color-emphasis-200); vertical-align: middle; overflow: hidden; }
 .wk-pos__fill { position: absolute; inset: 0 auto 0 0; background: #c8663a; border-radius: 999px; }
 .wk-pos__mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ifm-font-color-base); }
+.wk-sort { background: none; border: 0; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.wk-sort span { color: var(--ifm-color-emphasis-500); font-size: 0.75em; }
+.wk-sort--on span { color: var(--ifm-font-color-base); }

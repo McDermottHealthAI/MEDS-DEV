@@ -2,7 +2,17 @@ import { useMemo, useState, type ReactNode } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import { higherIsBetter } from "../data/leaderboard";
 import type { ResultRow } from "../data/types";
-import { modelWeaknesses, taskFamily, weakEntries, type GroupStat, type PairRank, type WeakEntry } from "../data/weaknesses";
+import {
+  modelWeaknesses,
+  sortGroups,
+  sortPairs,
+  taskFamily,
+  weakEntries,
+  type GroupStat,
+  type PairRank,
+  type WeakEntry,
+  type WeakSort,
+} from "../data/weaknesses";
 import { useQueryState } from "../queryState";
 import { SourceBadge } from "./Badges";
 import { TableFlow } from "./Leaderboard";
@@ -21,6 +31,19 @@ function PositionBar({ position, title }: { position: number; title: string }) {
   );
 }
 
+/** A column header that sorts the tables by this column (descending); marked ▼ when it is the sort. */
+function SortHeader({ by, sort, onSort, className, title, children }: { by: WeakSort; sort: WeakSort; onSort: (by: WeakSort) => void; className?: string; title: string; children: ReactNode }) {
+  const on = by === sort;
+  return (
+    <th className={className} title={`${title}. Click to sort the tables by this, worst first.`} aria-sort={on ? "descending" : "none"}>
+      <button className={`wk-sort${on ? " wk-sort--on" : ""}`} onClick={() => onSort(by)}>
+        {children}
+        <span aria-hidden>{on ? " ▼" : " ▽"}</span>
+      </button>
+    </th>
+  );
+}
+
 /** A summary table (by task family, or by dataset), worst first; a click filters the pair list. */
 function GroupTable({
   title,
@@ -28,12 +51,16 @@ function GroupTable({
   active,
   onPick,
   decimals,
+  sort,
+  onSort,
 }: {
   title: string;
   groups: GroupStat[];
   active: string;
   onPick: (key: string) => void;
   decimals: number;
+  sort: WeakSort;
+  onSort: (by: WeakSort) => void;
 }) {
   return (
     <div className="wk-group">
@@ -46,17 +73,19 @@ function GroupTable({
               <th className="num" title="Pairs ranked (shared with at least one other shown model)">
                 Pairs
               </th>
-              <th title="Mean position over the group's pairs, from best (left) to last (right)">Mean position</th>
+              <SortHeader by="position" sort={sort} onSort={onSort} title="Mean position over the group's pairs, from best (left) to last (right)">
+                Mean position
+              </SortHeader>
               <th className="num" title="Pairs where it ranked last">
                 Last
               </th>
-              <th className="num" title="Mean distance to the best model on each pair">
+              <SortHeader by="gap" sort={sort} onSort={onSort} className="num" title="Mean distance to the best model on each pair">
                 Mean gap
-              </th>
+              </SortHeader>
             </tr>
           </thead>
           <tbody>
-            {groups.map((g) => (
+            {sortGroups(groups, sort).map((g) => (
               <tr
                 key={g.key}
                 className={`wk-row${g.key === active ? " wk-row--active" : ""}`}
@@ -118,6 +147,10 @@ export function WeaknessView({
   const [modelParam, setModel] = useQueryState("wk_model", "");
   const [famParam, setFam] = useQueryState("wk_fam", "");
   const [dsParam, setDs] = useQueryState("wk_ds", "");
+  // Order of all three tables: worst position (default) or biggest gap to the best model.
+  const [sortParam, setSortParam] = useQueryState("wk_sort", "position");
+  const sort: WeakSort = sortParam === "gap" ? "gap" : "position";
+  const setSort = (by: WeakSort) => setSortParam(by);
   const [showAll, setShowAll] = useState(false);
   const label = useModelLabel();
   const entries = useMemo(() => {
@@ -133,7 +166,10 @@ export function WeaknessView({
   if (!w) return <div className="alert alert--info">No model has a {metricText} result here.</div>;
   const fam = w.byFamily.some((g) => g.key === famParam) ? famParam : "";
   const ds = w.byDataset.some((g) => g.key === dsParam) ? dsParam : "";
-  const shown = w.pairs.filter((p) => (!fam || taskFamily(p.task) === fam) && (!ds || p.dataset === ds));
+  const shown = sortPairs(
+    w.pairs.filter((p) => (!fam || taskFamily(p.task) === fam) && (!ds || p.dataset === ds)),
+    sort,
+  );
   const listed = showAll ? shown : shown.slice(0, PAGE);
   const last = w.pairs.filter((p) => p.rank === p.field).length;
   const bottomHalf = w.pairs.filter((p) => p.position >= 0.5).length;
@@ -170,6 +206,13 @@ export function WeaknessView({
             ))}
           </select>
         </label>
+        <label className="field" title="Order of the three tables below">
+          <span className="field__label">Sort by</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as WeakSort)}>
+            <option value="position">Worst position first</option>
+            <option value="gap">Biggest gap to the best first</option>
+          </select>
+        </label>
         <div className="wk__who">
           <ModelPill name={w.entry.model} color={colors.get(w.entry.model)} />
           <SourceBadge source={w.entry.source} />
@@ -194,12 +237,12 @@ export function WeaknessView({
       {w.pairs.length > 0 && (
         <>
           <div className="wk__groups">
-            <GroupTable title="By task family" groups={w.byFamily} active={fam} onPick={setFam} decimals={decimals} />
-            <GroupTable title="By dataset" groups={w.byDataset} active={ds} onPick={setDs} decimals={decimals} />
+            <GroupTable title="By task family" groups={w.byFamily} active={fam} onPick={setFam} decimals={decimals} sort={sort} onSort={setSort} />
+            <GroupTable title="By dataset" groups={w.byDataset} active={ds} onPick={setDs} decimals={decimals} sort={sort} onSort={setSort} />
           </div>
 
           <h3 className="wk__pairs-title">
-            Pairs, worst first{" "}
+            Pairs, {sort === "gap" ? "biggest gap first" : "worst position first"}{" "}
             {(fam || ds) && (
               <span className="muted">
                 · {[fam && <code key="f">{fam}</code>, ds && <code key="d">{ds}</code>].filter(Boolean).reduce<ReactNode[]>((acc, x, i) => (i ? [...acc, " and ", x] : [x]), [])}{" "}
@@ -224,12 +267,14 @@ export function WeaknessView({
                   <th className="num" title="Rank among the shown models with a result on this pair">
                     Rank
                   </th>
-                  <th title="0% = best, 100% = last">Position</th>
+                  <SortHeader by="position" sort={sort} onSort={setSort} title="0% = best, 100% = last">
+                    Position
+                  </SortHeader>
                   <th className="num">{metricText}</th>
                   <th>Best here</th>
-                  <th className="num" title="How far behind the best model it is">
+                  <SortHeader by="gap" sort={sort} onSort={setSort} className="num" title="How far behind the best model it is">
                     Gap
-                  </th>
+                  </SortHeader>
                 </tr>
               </thead>
               <tbody>
@@ -289,7 +334,7 @@ export function WeaknessView({
           </TableFlow>
           {shown.length > PAGE && (
             <button className="button button--sm button--secondary margin-top--sm" onClick={() => setShowAll((s) => !s)}>
-              {showAll ? `Show the worst ${PAGE}` : `Show all ${shown.length}`}
+              {showAll ? `Show the first ${PAGE}` : `Show all ${shown.length}`}
             </button>
           )}
         </>

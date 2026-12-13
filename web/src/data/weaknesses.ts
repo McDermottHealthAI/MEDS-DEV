@@ -105,6 +105,24 @@ function groupBy(pairs: PairRank[], keyOf: (p: PairRank) => string): GroupStat[]
     .sort((a, b) => b.meanPosition - a.meanPosition || b.meanGap - a.meanGap || b.pairs - a.pairs || a.key.localeCompare(b.key));
 }
 
+/** How the weakness tables are ordered: worst position first, or biggest gap to the best first. */
+export type WeakSort = "position" | "gap";
+
+/** `pairs` ordered by `by` (a new array); ties fall back to the other key, then field size and names. */
+export function sortPairs(pairs: readonly PairRank[], by: WeakSort): PairRank[] {
+  const primary = by === "gap" ? (a: PairRank, b: PairRank) => b.gap - a.gap || b.position - a.position : (a: PairRank, b: PairRank) => b.position - a.position || b.gap - a.gap;
+  return [...pairs].sort((a, b) => primary(a, b) || b.field - a.field || a.dataset.localeCompare(b.dataset) || a.task.localeCompare(b.task));
+}
+
+/** `groups` ordered by `by` (mean position or mean gap; a new array). */
+export function sortGroups(groups: readonly GroupStat[], by: WeakSort): GroupStat[] {
+  const primary =
+    by === "gap"
+      ? (a: GroupStat, b: GroupStat) => b.meanGap - a.meanGap || b.meanPosition - a.meanPosition
+      : (a: GroupStat, b: GroupStat) => b.meanPosition - a.meanPosition || b.meanGap - a.meanGap;
+  return [...groups].sort((a, b) => primary(a, b) || b.pairs - a.pairs || a.key.localeCompare(b.key));
+}
+
 /** `key`'s weaknesses over `rows` (see the module comment); undefined when it has no valued result. */
 export function modelWeaknesses(
   rows: ResultRow[],

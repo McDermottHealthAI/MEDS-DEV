@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResultRow } from "./types";
-import { modelWeaknesses, taskFamily, weakEntries } from "./weaknesses";
+import { modelWeaknesses, sortGroups, sortPairs, taskFamily, weakEntries } from "./weaknesses";
 
 const W = "subjects_equally_weighted";
 const M = "roc_auc_score";
@@ -83,6 +83,35 @@ describe("modelWeaknesses", () => {
       ["b", 2],
     ]);
     expect(modelWeaknesses(ROWS, W, M, "nobody")).toBeUndefined();
+  });
+
+  it("sorts by biggest gap instead of worst position", () => {
+    const w = modelWeaknesses(ROWS, W, M, "m")!;
+    // A pair near last but close to the best, and one mid-field but far behind: the orders differ.
+    const near = { ...w.pairs[0], dataset: "X", position: 0.9, gap: 0.01 };
+    const far = { ...w.pairs[0], dataset: "Y", position: 0.5, gap: 0.3 };
+    expect(sortPairs([near, far], "position").map((p) => p.dataset)).toEqual(["X", "Y"]);
+    expect(sortPairs([near, far], "gap").map((p) => p.dataset)).toEqual(["Y", "X"]);
+    // On the sample data: biggest gap first.
+    expect(sortPairs(w.pairs, "gap").map((p) => [p.dataset, p.task.split("/")[0], +p.gap.toFixed(2)])).toEqual([
+      ["D2", "mortality", 0.4],
+      ["D1", "mortality", 0.2],
+      ["D2", "abnormal_lab", 0.05],
+      ["D1", "abnormal_lab", 0],
+    ]);
+    expect(sortPairs(w.pairs, "position")).toEqual(w.pairs);
+    // Datasets: D2 mean gap (0.4 + 0.05) / 2 = 0.225 > D1 (0.2 + 0) / 2 = 0.1.
+    expect(sortGroups(w.byDataset, "gap").map((g) => [g.key, +g.meanGap.toFixed(3)])).toEqual([
+      ["D2", 0.225],
+      ["D1", 0.1],
+    ]);
+    // A group with a smaller mean position but bigger gap moves up when sorting by gap.
+    const groups = [
+      { key: "near-last", pairs: 3, meanPosition: 0.9, last: 2, meanGap: 0.02 },
+      { key: "far-behind", pairs: 3, meanPosition: 0.6, last: 0, meanGap: 0.2 },
+    ];
+    expect(sortGroups(groups, "position").map((g) => g.key)).toEqual(["near-last", "far-behind"]);
+    expect(sortGroups(groups, "gap").map((g) => g.key)).toEqual(["far-behind", "near-last"]);
   });
 
   it("names task families", () => {
