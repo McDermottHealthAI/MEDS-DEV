@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { ResultRow } from "./types";
+import { modelWeaknesses, taskFamily, weakEntries } from "./weaknesses";
+
+const W = "subjects_equally_weighted";
+const M = "roc_auc_score";
+let n = 0;
+const row = (model: string, dataset: string, task: string, auc: number | null, extra: Partial<ResultRow> = {}): ResultRow => ({
+  id: `t:${n++}`,
+  source: "accepted",
+  sourceRef: "",
+  dataset,
+  task,
+  model,
+  timestamp: "2026-01-01T00:00:00Z",
+  version: "",
+  metrics: { [W]: { [M]: auc } },
+  askMeds: false,
+  isDemo: false,
+  unregistered: [],
+  problems: [],
+  raw: null,
+  ...extra,
+});
+
+const ROWS = [
+  // mortality/in_icu: m is last on both.
+  row("m", "D1", "mortality/in_icu/first_24h", 0.6), row("a", "D1", "mortality/in_icu/first_24h", 0.8), row("b", "D1", "mortality/in_icu/first_24h", 0.7),
+  row("m", "D2", "mortality/in_icu/first_24h", 0.5), row("a", "D2", "mortality/in_icu/first_24h", 0.9),
+  // abnormal_lab/cbc: m is best on one, middle on the other.
+  row("m", "D1", "abnormal_lab/cbc/anemia/first_24h", 0.9), row("a", "D1", "abnormal_lab/cbc/anemia/first_24h", 0.8),
+  row("m", "D2", "abnormal_lab/cbc/anemia/first_24h", 0.75), row("a", "D2", "abnormal_lab/cbc/anemia/first_24h", 0.8), row("b", "D2", "abnormal_lab/cbc/anemia/first_24h", 0.7),
+  // Only m: not ranked. A failed run of a: ignored.
+  row("m", "D3", "readmission/30d", 0.7),
+  row("a", "D3", "readmission/30d", null),
+];
+
+describe("modelWeaknesses", () => {
+  it("ranks each shared pair, worst first, with the best model and the gap", () => {
+    const w = modelWeaknesses(ROWS, W, M, "m")!;
+    expect(w.alone).toBe(1);
+    expect(w.entry.pairs).toBe(5);
+    expect(w.pairs.map((p) => [p.dataset, p.task, p.rank, p.field, p.position])).toEqual([
+      ["D2", "mortality/in_icu/first_24h", 2, 2, 1], // gap 0.4
+      ["D1", "mortality/in_icu/first_24h", 3, 3, 1], // gap 0.2
+      ["D2", "abnormal_lab/cbc/anemia/first_24h", 2, 3, 0.5],
+      ["D1", "abnormal_lab/cbc/anemia/first_24h", 1, 2, 0],
+    ]);
+    expect(w.pairs[0].gap).toBeCloseTo(0.4);
+    expect(w.pairs[0].best).toMatchObject({ key: "a", value: 0.9 });
+    expect(w.pairs[3].best.key).toBe("m");
+    expect(w.pairs[3].gap).toBe(0);
+  });
+
+  it("summarises by task family and by dataset, worst first", () => {
+    const w = modelWeaknesses(ROWS, W, M, "m")!;
+    expect(w.byFamily.map((g) => [g.key, g.pairs, g.meanPosition, g.last])).toEqual([
+      ["mortality/in_icu", 2, 1, 2],
+      ["abnormal_lab/cbc", 2, 0.25, 0],
+    ]);
+    expect(w.byDataset.map((g) => [g.key, g.meanPosition])).toEqual([
+      ["D2", 0.75],
+      ["D1", 0.5],
+    ]);
+  });
+
+  it("flips the direction for lower-is-better metrics, and keeps pending entries apart", () => {
+    const err = ROWS.map((r) => ({ ...r, metrics: { [W]: { calibration_error: r.metrics[W][M] } } }));
+    const w = modelWeaknesses(err, W, "calibration_error", "m")!;
+    // m's low values are now good: best on both mortality pairs.
+    expect(w.pairs.find((p) => p.dataset === "D2" && p.task.startsWith("mortality"))?.rank).toBe(1);
+    const pend = [...ROWS, row("m", "D1", "mortality/in_icu/first_24h", 0.99, { source: "pending" })];
+    expect(modelWeaknesses(pend, W, M, "m")!.pairs.find((p) => p.dataset === "D1" && p.task.startsWith("mortality"))).toMatchObject({ rank: 4, field: 4 });
+    expect(modelWeaknesses(pend, W, M, "m [pending]")!.pairs[0]).toMatchObject({ rank: 1, gap: 0 });
+  });
+
+  it("respects a task subset, and lists entries by coverage", () => {
+    const w = modelWeaknesses(ROWS, W, M, "m", new Set(["mortality/in_icu/first_24h"]))!;
+    expect(w.pairs).toHaveLength(2);
+    expect(weakEntries(ROWS, W, M).map((e) => [e.key, e.pairs])).toEqual([
+      ["m", 5],
+      ["a", 4],
+      ["b", 2],
+    ]);
+    expect(modelWeaknesses(ROWS, W, M, "nobody")).toBeUndefined();
+  });
+
+  it("names task families", () => {
+    expect(taskFamily("mortality/in_icu/first_24h")).toBe("mortality/in_icu");
+    expect(taskFamily("abnormal_lab/cbc/anemia/first_24h")).toBe("abnormal_lab/cbc");
+    expect(taskFamily("readmission/30d")).toBe("readmission");
+  });
+});

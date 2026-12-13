@@ -1030,3 +1030,18 @@ html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .pw-key { margin: 1rem 0 0; display: flex; flex-direction: column; align-items: center; }
 .pw-key text { font-size: 11px; fill: var(--ifm-font-color-base); }
 .pw-key figcaption { font-size: var(--fs-sm); text-align: center; }
+
+/* Model weaknesses view (WeaknessView.tsx) */
+.wk__controls { align-items: flex-end; margin-bottom: 0.5rem; }
+.wk__who { display: flex; align-items: center; gap: 0.35rem; padding-bottom: 0.4rem; }
+.wk__intro { font-size: var(--fs-sm); max-width: 70rem; }
+.wk__groups { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5rem; margin: 1rem 0 1.5rem; }
+@media (max-width: 1100px) { .wk__groups { grid-template-columns: minmax(0, 1fr); } }
+.wk-group h3, .wk__pairs-title { font-size: 1rem; margin: 0 0 0.5rem; }
+.wk-table td, .wk-table th { padding: 0.3rem 0.55rem; }
+.wk-row { cursor: pointer; }
+.wk-row:hover td { background: var(--ifm-color-emphasis-100); }
+.wk-row--active td { background: var(--ifm-color-emphasis-200); }
+.wk-pos { position: relative; display: inline-block; width: 4rem; height: 0.55rem; border-radius: 999px; background: var(--ifm-color-emphasis-200); vertical-align: middle; overflow: hidden; }
+.wk-pos__fill { position: absolute; inset: 0 auto 0 0; background: #c8663a; border-radius: 999px; }
+.wk-pos__mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ifm-font-color-base); }
