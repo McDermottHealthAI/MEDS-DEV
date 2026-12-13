@@ -15,6 +15,7 @@ import { ModelLabelContext, ModelLinkContext } from "./components/ModelPill";
 import { DEFAULT_DECIMALS, Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { ModelRanking } from "./components/ModelRanking";
 import { PairwiseView } from "./components/PairwiseView";
+import { WeaknessView } from "./components/WeaknessView";
 import { CostView } from "./components/CostView";
 import { TaskPicker } from "./components/TaskPicker";
 import { PapersView } from "./components/PapersView";
@@ -52,7 +53,7 @@ import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sour
 import type { ResultRow, SourceKind, SourceStatus } from "./data/types";
 
 const ALL_SOURCES: SourceKind[] = ["accepted", "pending", "local"];
-type LeaderboardView = "overall" | "dataset" | "across" | "pooled" | "pairwise" | "cost";
+type LeaderboardView = "overall" | "dataset" | "across" | "pooled" | "pairwise" | "cost" | "weak";
 
 /** The leaderboard's views: URL value, label, tooltip. */
 const LB_VIEWS: [LeaderboardView, string, string][] = [
@@ -61,6 +62,7 @@ const LB_VIEWS: [LeaderboardView, string, string][] = [
   ["across", "Across datasets", "Each task averaged over the datasets you choose, with SD or 95% CI"],
   ["pooled", "All tasks per dataset", "Each dataset's tasks averaged into one score per model, with SD or 95% CI"],
   ["pairwise", "Pairwise uncertainty", "Every pair of models: the bootstrap distribution of their difference, how sure we are which is better, and each model's rank distribution"],
+  ["weak", "Model weaknesses", "Pick a model: the datasets and tasks where it ranks worst against the other models, worst first, summarised by task family and by dataset"],
   ["cost", "Performance vs cost", "Each model's performance against its compute cost (wall time or peak memory, from scheduler accounting), with the Pareto frontier and a per-model table"],
 ];
 
@@ -226,14 +228,14 @@ export function App() {
   const chosenTasks = useMemo(() => decodeDatasets(lbTasksParam, taskOptions), [lbTasksParam, taskOptions]);
   const taskSubset = chosenTasks.length < taskOptions.length;
   const ranking = useMemo(() => {
-    if (lbView !== "overall" && lbView !== "pairwise") return [];
+    if (lbView !== "overall" && lbView !== "pairwise" && lbView !== "weak") return [];
     const all = rankModels(lbRows, weighting, metric);
     return taskSubset ? withBaseRanks(rankModels(lbRows, weighting, metric, new Set(chosenTasks)), all) : all;
   }, [lbRows, weighting, metric, lbView, taskSubset, chosenTasks]);
   const pairwiseOrder = useMemo(() => ranking.map((m) => m.key), [ranking]);
   const pairwiseTasks = useMemo(() => (taskSubset ? new Set(chosenTasks) : undefined), [taskSubset, chosenTasks]);
   // Views that take a chosen set of tasks (the fold-out task list).
-  const taskView = lbView === "overall" || lbView === "pairwise" || lbView === "cost";
+  const taskView = lbView === "overall" || lbView === "pairwise" || lbView === "cost" || lbView === "weak";
   const matrix = useMemo(
     () =>
       buildMatrix(lbRows, weighting, metric, {
@@ -427,17 +429,19 @@ export function App() {
               )}
               {taskView && taskSubset && (
                 <>
-                  {lbView === "cost" ? "Over" : "Ranked on"}{" "}
+                  {lbView === "cost" || lbView === "weak" ? "Over" : "Ranked on"}{" "}
                   <strong>
                     {chosenTasks.length} of {taskOptions.length} tasks
                   </strong>{" "}
-                  only{lbView === "cost" ? "" : "; the arrow beside a rank is its change from the ranking over all tasks"}.{" "}
+                  only{lbView === "cost" || lbView === "weak" ? "" : "; the arrow beside a rank is its change from the ranking over all tasks"}.{" "}
                 </>
               )}
               {lbView === "overall" &&
                 "Models are ranked head to head: each pair is compared on every (dataset, task) both have a result for, and the pair goes to whoever wins more of them. A model ranks by head-to-heads won minus lost, then by its mean share of shared pairs won. A high score on an easy dataset only counts against models evaluated there too. The mean is shown for reference; it does not rank, since models cover different pairs. "}
               {lbView === "pairwise" &&
                 "How sure we are of each comparison, not just the ranking: every pair of models is compared on the (dataset, task) pairs both have, and bootstrap draws show how much the verdict depends on which tasks (and, where results carry draws, which test patients) happen to be in the benchmark. "}
+              {lbView === "weak" &&
+                "Where one model does worst against the others: each (dataset, task) pair it has, ranked among the models with a result there, worst first, and summarised by task family and by dataset to show patterns. "}
               {lbView === "cost" &&
                 "Each model's performance against what its results cost to compute, over the chosen datasets and tasks (newest result per dataset and task). "}
               {lbView === "across" &&
@@ -450,7 +454,7 @@ export function App() {
                 (matchParam === "1"
                   ? `Only ${lbView === "pooled" ? "tasks" : "datasets"} that every model in a row has a result for are averaged, so each row compares like with like. `
                   : `Models in a row may be averaged over different ${lbView === "pooled" ? "tasks" : "datasets"} (see n), so their ranking is not like for like; tick "Same ${lbView === "pooled" ? "tasks" : "datasets"} only" to compare on shared ones. `)}
-              Pending and local results get their own {lbView === "overall" ? "rows" : lbView === "pairwise" ? "rows and columns" : lbView === "cost" ? "points and rows" : "columns"} and are marked.
+              Pending and local results get their own {lbView === "overall" ? "rows" : lbView === "pairwise" ? "rows and columns" : lbView === "cost" ? "points and rows" : lbView === "weak" ? "entries in the model list" : "columns"} and are marked.
             </p>
 
             {multi ? (
@@ -509,7 +513,7 @@ export function App() {
             )}
             {taskView && taskOptions.length > 0 && (
               <TaskPicker
-                purpose={lbView === "cost" ? "compare over" : "rank on"}
+                purpose={lbView === "cost" || lbView === "weak" ? "compare over" : "rank on"}
                 tasks={taskOptions}
                 counts={taskCounts}
                 chosen={chosenTasks}
@@ -537,7 +541,7 @@ export function App() {
                   </select>
                 </label>
               )}
-              {lbView !== "pairwise" && lbView !== "cost" && (
+              {lbView !== "pairwise" && lbView !== "cost" && lbView !== "weak" && (
                 <>
                 <label className="field" title="How a mean of several results shows their spread">
                   <span className="field__label">Spread</span>
@@ -607,6 +611,19 @@ export function App() {
                   ? "Choose at least one dataset."
                   : "No results for the selected sources. The navbar status dot and the debug panel (d) say what loaded."}
               </div>
+            ) : lbView === "weak" ? (
+              <WeaknessView
+                rows={lbRows}
+                weighting={weighting}
+                metric={metric}
+                order={pairwiseOrder}
+                tasks={pairwiseTasks}
+                colors={colors}
+                decimals={decimals}
+                onSelect={setSelected}
+                onOpenTask={openTask}
+                onOpenDataset={openDataset}
+              />
             ) : lbView === "cost" ? (
               <CostView rows={lbRows} weighting={weighting} metric={metric} tasks={pairwiseTasks} colors={colors} />
             ) : lbView === "pairwise" ? (
