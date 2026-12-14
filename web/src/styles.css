@@ -1039,8 +1039,12 @@ html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .pw-median { stroke: var(--ifm-font-color-base); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .pw-observed { fill: var(--ifm-font-color-base); stroke: var(--ifm-background-color, #fff); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
 .pw-axis { stroke: var(--ifm-color-emphasis-500); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.pw-rank { fill: var(--ifm-color-emphasis-500); }
-.pw-rank--top { fill: var(--ifm-color-emphasis-800); }
+.pw-ranks { display: flex; flex-direction: column; height: 72%; gap: 1px; }
+.pw-ranks__row { flex: 1 1 0; min-height: 0; display: flex; align-items: stretch; gap: 3px; }
+.pw-ranks__label { flex: none; width: 1.1em; display: flex; align-items: center; justify-content: flex-end; font-size: 0.58rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ifm-color-emphasis-700); }
+.pw-ranks__track { flex: 1; position: relative; border-left: 1px solid var(--ifm-color-emphasis-500); }
+.pw-ranks__bar { position: absolute; left: 0; top: 10%; bottom: 10%; background: var(--ifm-color-emphasis-500); }
+.pw-ranks__bar--top { background: var(--ifm-color-emphasis-800); }
 .pw-key { margin: 1rem 0 0; display: flex; flex-direction: column; align-items: center; }
 .pw-key text { font-size: 11px; fill: var(--ifm-font-color-base); }
 .pw-key figcaption { font-size: var(--fs-sm); text-align: center; }
