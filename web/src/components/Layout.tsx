@@ -108,7 +108,10 @@ export function Navbar({
             Ask-MEDS
           </AskMedsLink>
           <External href={`https://github.com/${repo}`} className="navbar__item navbar__link">
-            GitHub
+            MEDS-DEV GitHub
+          </External>
+          <External href="https://github.com/McDermottHealthAI/MEDS-DEV-Website" className="navbar__item navbar__link">
+            Website GitHub
           </External>
         </div>
       </div>
