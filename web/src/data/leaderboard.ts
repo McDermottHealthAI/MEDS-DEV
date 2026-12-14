@@ -366,6 +366,11 @@ export interface UnitLine {
   best: Set<string>;
 }
 
+/** Whether any cell of `matrix` holds a subset result's value (`Part.subsetValue`): then the table gets the asterisk's legend. */
+export function matrixHasSubset(matrix: Matrix): boolean {
+  return matrix.entries.some((e) => [...e.cells.values()].some((c) => c.parts.some((p) => p.subsetValue !== undefined)));
+}
+
 /** The units behind a row's cells, sorted, each with every model's value: the row's breakdown. */
 export function unitBreakdown(matrix: Matrix, rowKey: string, hib: boolean): UnitLine[] {
   const lines = new Map<string, UnitLine>();

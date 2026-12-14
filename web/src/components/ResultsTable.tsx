@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { metricLabel } from "../data/metrics";
 import { metricValue } from "../data/leaderboard";
 import type { ResultRow } from "../data/types";
-import { RowBadges, fmt } from "./Badges";
+import { MetricValue, RowBadges, SubsetLegend } from "./Badges";
+import { hasSubsetValue } from "../data/subsetMark";
 import { ModelPill, useModelLabel } from "./ModelPill";
 
 type Col = "issue" | "dataset" | "task" | "model" | "value" | "version" | "timestamp";
@@ -85,7 +86,9 @@ export function ResultsTable({
                 <td>
                   <ModelPill name={r.model} color={colors.get(r.model)} />
                 </td>
-                <td className="num">{fmt(metricValue(r, weighting, metric), 4)}</td>
+                <td className="num">
+                  <MetricValue value={metricValue(r, weighting, metric)} digits={4} subset={r.subset} />
+                </td>
                 <td>
                   <code className="muted">{r.version}</code>
                 </td>
@@ -98,6 +101,7 @@ export function ResultsTable({
           </tbody>
         </table>
       </div>
+      <SubsetLegend show={hasSubsetValue(shown, weighting, metric)} />
     </section>
   );
 }

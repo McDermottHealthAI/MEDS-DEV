@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMatrix, comparableValue, DATASET_ROWS, headToHead, rankModels, unitBreakdown, withBaseRanks } from "./leaderboard";
+import { buildMatrix, comparableValue, DATASET_ROWS, headToHead, matrixHasSubset, rankModels, unitBreakdown, withBaseRanks } from "./leaderboard";
 import { toRow } from "./normalize";
 
 const ctx = { id: "t:1", source: "accepted" as const, sourceRef: "test" };
@@ -258,6 +258,9 @@ describe("results on a subset of the held-out split", () => {
     expect(m.entries.find((e) => e.key === "a")?.cells.get("t1")).toMatchObject({ rank: 1, best: true });
     expect(g).toMatchObject({ tasksCovered: 1, meanValue: 0.5 });
     expect(m.range).toEqual([0.5, 0.7]);
+    // The table shows a subset value, so it gets the asterisk's legend; without g's subset result it does not.
+    expect(matrixHasSubset(m)).toBe(true);
+    expect(matrixHasSubset(buildMatrix(rows.filter((r) => !r.subset), "w", "roc_auc_score"))).toBe(false);
   });
 
   it("buildMatrix: leaves a subset unit out of a cell's mean and head-to-heads", () => {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import { describeSubset } from "../data/normalize";
 import type { ResultRow } from "../data/types";
-import { RowBadges, fmt } from "./Badges";
+import { MetricValue, RowBadges, SubsetLegend } from "./Badges";
 import { useModelLabel } from "./ModelPill";
 
 /** Everything about one result: where it came from, all metrics, problems, and the raw JSON. */
@@ -143,13 +143,14 @@ export function ResultDrawer({
               </td>
               {weightings.map((w) => (
                 <td key={w} className="num">
-                  {fmt(row.metrics[w]?.[m], 4)}
+                  <MetricValue value={row.metrics[w]?.[m]} digits={4} subset={row.subset} />
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
+      <SubsetLegend show={Boolean(row.subset) && metrics.length > 0} />
 
       <div className="raw-head">
         <h3>Raw JSON</h3>

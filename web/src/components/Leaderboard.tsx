@@ -1,13 +1,14 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
-import { higherIsBetter, unitBreakdown, type Cell, type Entry, type HeadToHead, type Matrix, type Part } from "../data/leaderboard";
+import { higherIsBetter, matrixHasSubset, unitBreakdown, type Cell, type Entry, type HeadToHead, type Matrix, type Part } from "../data/leaderboard";
 import { describeSubset } from "../data/normalize";
+import { formatValue } from "../data/subsetMark";
 import { categoryLabel } from "../data/overview";
 import { viewHref } from "../queryState";
 import type { Spread } from "../data/spread";
 import { taskLabel } from "../data/tasks";
 import type { ResultRow } from "../data/types";
-import { AskMedsBadge, SourceBadge, fmt } from "./Badges";
+import { AskMedsBadge, MetricValue, SourceBadge, SubsetLegend, fmt } from "./Badges";
 import { ModelPill, useModelLabel } from "./ModelPill";
 
 /** Sequential ramp (one hue, light to dark); 9 steps. Colors live in CSS (`--seq-N`). */
@@ -23,13 +24,12 @@ export type ColorBy = "value" | "rank";
 /** Whether every part of a cell is a result on a subset of the held-out split: shown marked, never ranked. */
 const subsetOnly = (c: Cell) => c.value === null && c.parts.every((p) => p.subsetValue !== undefined);
 
-/** A subset result's value (`Part.subsetValue`), marked: it is left out of the row's ranks and means. */
-function SubsetValue({ part, text }: { part: Part; text: string }) {
+/** A subset result's value (`Part.subsetValue`), in italics with the asterisk: left out of the row's ranks and means. */
+function SubsetValue({ part, digits }: { part: Part; digits: number }) {
   const s = part.row.subset;
   return (
     <span className="subset-value" title={s && describeSubset(s).text}>
-      {text}
-      <sup>subset</sup>
+      <MetricValue value={part.subsetValue} digits={digits} subset={s} />
     </span>
   );
 }
@@ -308,7 +308,7 @@ export function Leaderboard({
                             <span title={`No ${unitNoun} in common with the other models in this row`}>–</span>
                           ) : subsetOnly(c) ? (
                             single ? (
-                              <SubsetValue part={c.parts[0]} text={fmtD(c.parts[0].subsetValue)} />
+                              <SubsetValue part={c.parts[0]} digits={decimals} />
                             ) : (
                               <span className="subset-value" title="Only results on a subset of the held-out split: not comparable, not ranked">
                                 –<sup>subset</sup>
@@ -349,7 +349,7 @@ export function Leaderboard({
                             <td
                               key={e.key}
                               className={`cell unit-cell${best ? " unit-cell--best" : ""}${left ? " unit-cell--left" : ""}`}
-                              title={`${modelLabel(e.model)} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${fmtHover(p.subsetValue ?? p.value)}${
+                              title={`${modelLabel(e.model)} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${formatValue(p.subsetValue ?? p.value, decimals + 1, p.subsetValue !== undefined ? p.row.subset : undefined)}${
                                 p.all.length > 1 ? ` (newest of ${p.all.length})` : ""
                               }${best ? `; best on this ${unitNoun}` : ""}${left ? "; left out of the row's mean (not shared by every model)" : ""}${
                                 p.subsetValue !== undefined ? "; on a subset of the held-out split, left out of the row's mean and ranks" : ""
@@ -358,7 +358,7 @@ export function Leaderboard({
                               tabIndex={0}
                               onKeyDown={(ev) => ev.key === "Enter" && onSelect(p.row)}
                             >
-                              {p.subsetValue !== undefined ? <SubsetValue part={p} text={fmtD(p.subsetValue)} /> : fmtD(p.value)}
+                              {p.subsetValue !== undefined ? <SubsetValue part={p} digits={decimals} /> : fmtD(p.value)}
                               {best && <span aria-label={`best on this ${unitNoun}`}> ▲</span>}
                             </td>
                           );
@@ -398,6 +398,7 @@ export function Leaderboard({
           </tfoot>
         </table>
       </TableFlow>
+      <SubsetLegend show={matrixHasSubset(matrix)} />
       {hover && <CellTooltip hover={hover} metric={metric} byTask={byTask} over={over} digits={decimals + 1} />}
     </section>
   );
@@ -419,7 +420,9 @@ function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; me
       {single && subset ? (
         <>
           <div>
-            {metricLabel(metric)}: <strong>{fmt(cell.parts[0].subsetValue, digits)}</strong>, on a subset of the held-out split (not ranked)
+            {metricLabel(metric)}: <strong>
+              <MetricValue value={cell.parts[0].subsetValue} digits={digits} subset={subset} />
+            </strong>, on a subset of the held-out split (not ranked)
           </div>
           <div className="muted">{describeSubset(subset).text}</div>
         </>
@@ -458,7 +461,9 @@ function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; me
         <ul className="tt-parts">
           {shown.map((p) => (
             <li key={p.unit}>
-              <span>{byTask ? p.unit : taskLabel(p.unit)}</span> <strong>{fmt(p.subsetValue ?? p.value, digits)}</strong>
+              <span>{byTask ? p.unit : taskLabel(p.unit)}</span> <strong>
+                <MetricValue value={p.subsetValue ?? p.value} digits={digits} subset={p.subsetValue !== undefined ? p.row.subset : undefined} />
+              </strong>
               {p.all.length > 1 && <span className="muted"> (newest of {p.all.length})</span>}
               {p.subsetValue !== undefined && <span className="muted"> (subset, not counted)</span>}
             </li>

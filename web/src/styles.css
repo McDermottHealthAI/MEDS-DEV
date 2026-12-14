@@ -171,6 +171,10 @@ a.model-pill--link:hover { text-decoration: underline; text-underline-offset: 2p
 .badge.local { background: #e8e3fb; color: #3d2a8a; }
 .badge.askmeds { background: #dff3e4; color: #14532d; }
 .badge.subset { background: #fde8d4; color: #7a3a00; }
+.subset-mark { color: #7a3a00; font-weight: 700; cursor: help; }
+html[data-theme="dark"] .subset-mark { color: #ffc999; }
+.subset-legend { margin: 0.35rem 0 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .badge.unregistered, .badge--unregistered, .badge.demo, .badge--demo, .badge--policy { background: var(--ifm-color-emphasis-200); color: var(--ifm-color-emphasis-800); }
 .badge--policy { font-weight: 500; }
 .badge.problem { background: #fde2e2; color: #8a1c1c; }
