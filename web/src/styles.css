@@ -669,6 +669,9 @@ html[data-font="serif"] .ds-tile__value { font-family: var(--ifm-heading-font-fa
 .cost g[tabindex] { cursor: default; outline: none; }
 .cost g[tabindex]:focus-visible .cost-point { stroke: var(--ifm-color-primary); stroke-width: 3; }
 .cost-mark { color: var(--chart-ink); font-size: 0.8em; }
+/* A point with results evaluated on a held-out subset: dashed ring, label in italics with an asterisk. */
+.cost-point--subset { stroke: var(--chart-ink); stroke-dasharray: 2 2; }
+.cost-label--subset { font-style: italic; }
 .cost .dist__label { paint-order: stroke; stroke: var(--page); stroke-width: 3px; stroke-linejoin: round; }
 .stats-table { display: table; width: 100%; margin: 0; font-size: var(--fs-sm); }
 .stats-table tr { background: none !important; }

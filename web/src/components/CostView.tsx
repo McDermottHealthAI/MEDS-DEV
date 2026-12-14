@@ -8,18 +8,19 @@ import {
   formatCost,
   formatDuration,
   niceStep,
+  subsetCostText,
   type Aggregate,
   type CostAxis,
   type CostBasis,
   type CostPoint,
   type CostTableRow,
 } from "../data/cost";
-import { higherIsBetter } from "../data/leaderboard";
+import { higherIsBetter, isAuroc } from "../data/leaderboard";
 import { placeLabels } from "../data/labelPlacement";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import type { ResultRow } from "../data/types";
 import { useQueryState } from "../queryState";
-import { SourceBadge, fmt } from "./Badges";
+import { MetricValue, SourceBadge, SubsetLegend } from "./Badges";
 import { TableFlow } from "./Leaderboard";
 import { ModelPill, useModelLabel } from "./ModelPill";
 
@@ -126,7 +127,9 @@ function ParetoPlot({
               <g
                 key={p.key}
                 tabIndex={0}
-                aria-label={`${name(p)}: ${formatCost(p.cost, axis)}, ${metricLabel(metric)} ${p.perf.toFixed(3)}${p.frontier ? ", on the Pareto frontier" : ""}`}
+                aria-label={`${name(p)}: ${formatCost(p.cost, axis)}, ${metricLabel(metric)} ${p.perf.toFixed(3)}${p.frontier ? ", on the Pareto frontier" : ""}${
+                  p.subsets.length ? `; ${subsetCostText(p.subsets, p.used)}` : ""
+                }`}
                 onMouseMove={(ev) => setTip({ x: ev.clientX, y: ev.clientY, body: <PointTip p={p} name={name(p)} axis={axis} basisText={basisText} agg={agg} metric={metric} /> })}
                 onMouseLeave={() => setTip(null)}
                 onFocus={(ev) => {
@@ -139,11 +142,12 @@ function ParetoPlot({
                   cx={x(p.cost)}
                   cy={y(p.perf)}
                   r={p.frontier ? 7 : 6}
-                  className={`cost-point${p.frontier ? " cost-point--frontier" : ""}`}
+                  className={`cost-point${p.frontier ? " cost-point--frontier" : ""}${p.subsets.length ? " cost-point--subset" : ""}`}
                   style={{ fill: colors.get(p.model) ?? "#8a8a8a" }}
                 />
-                <text {...labels.get(p.key)} dy="0.35em" className={`dist__label${p.frontier ? " dist__label--me" : ""}`}>
+                <text {...labels.get(p.key)} dy="0.35em" className={`dist__label${p.frontier ? " dist__label--me" : ""}${p.subsets.length ? " cost-label--subset" : ""}`}>
                   {name(p)}
+                  {p.subsets.length > 0 && <tspan aria-hidden="true">*</tspan>}
                 </text>
               </g>
             ))}
@@ -167,7 +171,10 @@ function PointTip({ p, name, axis, basisText, agg, metric }: { p: CostPoint; nam
     <>
       <div className="tt-title">{name}</div>
       <div>
-        {agg === "median" ? "Median" : "Mean"} {metricLabel(metric)}: <strong>{p.perf.toFixed(3)}</strong>
+        {agg === "median" ? "Median" : "Mean"} {metricLabel(metric)}:{" "}
+        <strong>
+          <MetricValue value={p.perf} subset={p.subsets[0]} metric={metric} title={subsetCostText(p.subsets, p.used)} />
+        </strong>
       </div>
       <div>
         {agg === "median" ? "Median" : "Mean"} {axis === "wall" ? "wall time" : "peak memory"} ({basisText}): <strong>{formatCost(p.cost, axis)}</strong>
@@ -182,6 +189,7 @@ function PointTip({ p, name, axis, basisText, agg, metric }: { p: CostPoint; nam
         From {plural(p.used, "result")} on {plural(p.datasets, "dataset")}; {p.withCompute} of the model&rsquo;s {plural(p.results, "result")} here carry
         compute data.
       </div>
+      {p.subsets.length > 0 && <div className="muted">{subsetCostText(p.subsets, p.used)}</div>}
       {p.frontier && <div>On the Pareto frontier</div>}
     </>
   );
@@ -256,13 +264,18 @@ function CostTable({ table, frontier, metric, colors }: { table: CostTableRow[];
                   </span>
                 )}
               </td>
-              <td className="num">{r.metric === undefined ? dash : fmt(r.metric, 3)}</td>
+              <td className="num">
+                {r.metric === undefined ? dash : <MetricValue value={r.metric} subset={r.subsets[0]} metric={metric} title={subsetCostText(r.subsets, r.results)} />}
+              </td>
               <td className="num">{r.runWall === undefined ? dash : formatDuration(r.runWall)}</td>
               <td className="num">{r.sharedWall === undefined ? dash : formatDuration(r.sharedWall)}</td>
               <td className="num">{r.runPeakMemory === undefined ? dash : formatBytes(r.runPeakMemory)}</td>
               <td className="num">{r.sharedPeakMemory === undefined ? dash : formatBytes(r.sharedPeakMemory)}</td>
               <td>{r.gpus.length ? r.gpus.join(", ") : dash}</td>
-              <td className="num">{r.results}</td>
+              <td className="num">
+                {r.results}
+                {r.subsets.length > 0 && <span className="muted" title={subsetCostText(r.subsets, r.results)}> ({r.subsets.length} subset)</span>}
+              </td>
               <td className="num">{r.withCompute}</td>
             </tr>
           ))}
@@ -293,11 +306,20 @@ export function CostView({
   const [basisParam, setBasis] = useQueryState("cost_basis", "run");
   const [aggParam, setAgg] = useQueryState("cost_agg", "median");
   const [logParam, setLog] = useQueryState("cost_log", "1");
+  const [subsetParam, setSubset] = useQueryState("cost_subset", "0");
   const axis = pick(axisParam, COST_AXES.map(([a]) => a), "wall");
   const basis = pick(basisParam, COST_BASES.map(([b]) => b), "run");
   const agg = pick<Aggregate>(aggParam, ["median", "mean"], "median");
   const log = logParam !== "0";
-  const v = useMemo(() => costView(rows, weighting, metric, { axis, basis, agg, tasks }), [rows, weighting, metric, axis, basis, agg, tasks]);
+  // Only an AUROC on a subset is comparable with whole-split ones (it does not depend on prevalence): for any
+  // other metric the box is off and disabled.
+  const auroc = isAuroc(metric);
+  const includeSubset = auroc && subsetParam === "1";
+  const v = useMemo(
+    () => costView(rows, weighting, metric, { axis, basis, agg, tasks, includeSubset }),
+    [rows, weighting, metric, axis, basis, agg, tasks, includeSubset],
+  );
+  const anySubset = v.points.some((p) => p.subsets.length > 0) || v.table.some((r) => r.subsets.length > 0);
   const frontier = useMemo(() => new Set(v.points.filter((p) => p.frontier).map((p) => p.key)), [v]);
 
   return (
@@ -353,6 +375,20 @@ export function CostView({
             <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked ? "1" : "0")} /> Log scale
           </label>
         </div>
+        <div
+          className="field"
+          title={
+            auroc
+              ? "Also show results evaluated on a subset of the held-out split, where the model has no whole-split result for the dataset and task. Their compute is for the subset, not the whole split."
+              : `Only for AUROC: ${metricLabel(metric)} on a subset of the held-out split depends on its prevalence, so it is not comparable with whole-split results.`
+          }
+        >
+          <span className="field__label">Subset results</span>
+          <label className="lb-match">
+            <input type="checkbox" checked={includeSubset} disabled={!auroc} onChange={(e) => setSubset(e.target.checked ? "1" : "0")} /> Include subset
+            results
+          </label>
+        </div>
       </div>
 
       {v.withCompute === 0 ? (
@@ -375,6 +411,7 @@ export function CostView({
           )}
           <h3>Per model</h3>
           <CostTable table={v.table} frontier={frontier} metric={metric} colors={colors} />
+          <SubsetLegend show={anySubset} />
         </>
       )}
     </section>

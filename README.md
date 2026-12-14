@@ -28,6 +28,10 @@ It looks like the [MEDS website](https://medical-event-data-standard.github.io):
         results on that dataset, with or without a metric; run + the whole shared job; for memory, both shared bases
         plot the larger of the two jobs' peaks), `cost_agg=median|mean` and `cost_log=0` for a linear axis. Only
         results with compute count; the view says how many were left out, and says so when none has compute yet.
+        Results evaluated on a held-out subset are left out unless "Include subset results" (`cost_subset=1`) is on;
+        it applies to AUROC only (disabled for other metrics, whose subset values are not comparable), adds subset
+        results only where the model has no whole-split result, and marks them (dashed point, asterisk, footnote):
+        their compute is for the subset, not the whole split.
         Logic in [`web/src/data/cost.ts`](web/src/data/cost.ts).
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
     entity manifests: descriptions, supported tasks or datasets, results, papers and links, READMEs, the MEDS-DEV source
@@ -99,8 +103,8 @@ current release.
     Every other metric (average precision, calibration, accuracy, F1, Brier, ...) is not comparable with whole-split
     ones (a balanced subset has 50% prevalence): it is shown, uncoloured and unranked, only where the leaderboard has
     no whole-split result, and never counts. The rule lives in `countsInComparisons`
-    ([`web/src/data/leaderboard.ts`](web/src/data/leaderboard.ts)). The cost view leaves subset results out whatever
-    the metric, since a subset's compute is not a whole-split run's. A malformed block is flagged as a problem; such a
+    ([`web/src/data/leaderboard.ts`](web/src/data/leaderboard.ts)). The cost view leaves subset results out by default, since a subset's compute is not a whole-split run's (an
+    opt-in checkbox adds subset AUROCs, marked). A malformed block is flagged as a problem; such a
     result still counts as a subset one, and none of its metrics count.
 - **Newest result:** of several results for the same dataset, task and model, every view uses the newest by
     `timestamp`, except that a whole-split result always comes before a subset one, whatever their timestamps; on a

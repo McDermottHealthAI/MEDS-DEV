@@ -15,11 +15,16 @@
  *
  * `sharedBy` (amortized) counts the model's results on the dataset newest per task, with or without a metric
  * value: a run that ended unsupported or failed after the shared job still used it, and so did one evaluated on a
- * subset of the held-out split (`evaluation_subset`), which is otherwise left out of this view.
+ * subset of the held-out split (`evaluation_subset`), whether or not this view shows it.
+ *
+ * Results on a subset of the held-out split are left out by default: their compute is for the subset, not the
+ * whole split. `includeSubset` adds those whose value counts in comparisons (an AUROC, see `countsInComparisons`),
+ * only where the model has no whole-split result for the dataset and task (the usual precedence), and marks them
+ * (`subsets` on points and table rows).
  */
-import { comparableValue, entryKey, higherIsBetter } from "./leaderboard";
+import { comparableValue, countsInComparisons, entryKey, higherIsBetter } from "./leaderboard";
 import { isNewer } from "./recency";
-import type { ComputeJob, ResultRow, SourceKind } from "./types";
+import type { ComputeJob, EvaluationSubset, ResultRow, SourceKind } from "./types";
 
 export type CostAxis = "wall" | "memory";
 export type CostBasis = "run" | "total" | "amortized";
@@ -99,6 +104,8 @@ export interface CostPoint {
   /** Median peak memory of the run job, and of the shared job (one value per dataset, then their median). */
   runPeak?: number;
   sharedPeak?: number;
+  /** The `evaluation_subset` blocks of the subset results behind the point (empty without any). */
+  subsets: EvaluationSubset[];
   frontier: boolean;
 }
 
@@ -119,6 +126,8 @@ export interface CostTableRow {
   gpus: string[];
   results: number;
   withCompute: number;
+  /** The `evaluation_subset` blocks of the subset results among the model's results here (empty without any). */
+  subsets: EvaluationSubset[];
 }
 
 export interface CostView {
@@ -162,7 +171,7 @@ export function costView(
   rows: ResultRow[],
   weighting: string,
   metric: string,
-  opts: { axis: CostAxis; basis: CostBasis; agg: Aggregate; tasks?: ReadonlySet<string> },
+  opts: { axis: CostAxis; basis: CostBasis; agg: Aggregate; tasks?: ReadonlySet<string>; includeSubset?: boolean },
 ): CostView {
   const units = new Map<string, Map<string, ResultRow>>();
   for (const r of rows) {
@@ -183,16 +192,18 @@ export function costView(
     const all = [...byUnit.values()];
     const perDataset = new Map<string, number>();
     for (const r of all) perDataset.set(r.dataset, (perDataset.get(r.dataset) ?? 0) + 1);
-    // A result on a subset of the held-out split costs only what evaluating that subset took, so its cost is not
-    // comparable with a whole-split run's, whatever the metric (even AUROC, which the other views rank): it still
-    // shares the dataset's job above, but is left out of the model's numbers.
-    const shown = all.filter((r) => !r.subset && (!opts.tasks || opts.tasks.has(r.task)));
+    // A result on a subset of the held-out split costs only what evaluating that subset took, so its cost is not a
+    // whole-split run's: it always shares the dataset's job above, but joins the model's numbers only with
+    // `includeSubset`, and then only when its value counts (an AUROC; never another metric, see #54).
+    const keep = (r: ResultRow) => !r.subset || (opts.includeSubset === true && countsInComparisons(r, metric));
+    const shown = all.filter((r) => keep(r) && (!opts.tasks || opts.tasks.has(r.task)));
     if (!shown.length) continue;
 
     const costs: number[] = [];
     const perfs: number[] = [];
     const values: number[] = [];
     const datasets = new Set<string>();
+    const pointSubsets: EvaluationSubset[] = [];
     for (const r of shown) {
       const v = comparableValue(r, weighting, metric);
       if (typeof v !== "number") continue;
@@ -202,6 +213,7 @@ export function costView(
       costs.push(c);
       perfs.push(v);
       datasets.add(r.dataset);
+      if (r.subset) pointSubsets.push(r.subset);
     }
     const computed = shown.filter((r) => r.compute).length;
     const runPeak = median(shown.flatMap((r) => (r.compute?.run?.peakMemoryBytes === undefined ? [] : [r.compute.run.peakMemoryBytes])));
@@ -223,6 +235,7 @@ export function costView(
         datasets: datasets.size,
         runPeak,
         sharedPeak,
+        subsets: pointSubsets,
       });
 
     const gpus = new Set<string>();
@@ -246,6 +259,7 @@ export function costView(
       gpus: [...gpus].sort((a, b) => Number(a.endsWith("(shared)")) - Number(b.endsWith("(shared)")) || a.localeCompare(b)),
       results: shown.length,
       withCompute: computed,
+      subsets: shown.flatMap((r) => (r.subset ? [r.subset] : [])),
     });
   }
   const frontier = paretoFrontier(points, higherIsBetter(metric));
@@ -257,6 +271,20 @@ export function costView(
     used,
     leftOut: valued - used,
   };
+}
+
+/**
+ * What a point's or table row's subset results are (`subsets`, out of `results`): their sizes, and that their
+ * compute is for the subset. Empty without any.
+ */
+export function subsetCostText(subsets: readonly EvaluationSubset[], results: number): string {
+  if (!subsets.length) return "";
+  const sizes = [...new Set(subsets.map((s) => `${s.nSamples ?? "?"} of ${s.ofNSamples ?? "?"}`))];
+  const k = subsets.length;
+  return (
+    `${k} of the ${results} result${results === 1 ? "" : "s"} ${k === 1 ? "was" : "were"} evaluated on a subset of ` +
+    `${sizes.join(", ")} held-out prediction times; ${k === 1 ? "its" : "their"} compute is for the subset, not the whole split.`
+  );
 }
 
 const sig3 = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3 });
