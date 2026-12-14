@@ -9,6 +9,7 @@ import {
   VERDICT_COLORS,
   boxStats,
   histogram,
+  medianRank,
   pairwise,
   verdictColor,
   type PairCell,
@@ -174,7 +175,8 @@ function VerdictCell({ cell, dark, label }: { cell: PairCell; dark: boolean; lab
 function RankCell({ model, name }: { model: PairwiseModel; name: string }) {
   const total = model.rankedUnits;
   const share = model.rankCounts.map((n) => (total ? n / total : 0));
-  const top = share.reduce((best, s, r) => (s > share[best] ? r : best), 0);
+  const median = medianRank(model.rankCounts);
+  const nth = (r: number) => `${r}${r === 1 ? "st" : r === 2 ? "nd" : r === 3 ? "rd" : "th"}`; // codespell:ignore nd
   return (
     <div
       className="pw-cell pw-cell--rank"
@@ -183,17 +185,18 @@ function RankCell({ model, name }: { model: PairwiseModel; name: string }) {
           ? `${name}, rank over its ${total} (dataset, task) pair${total === 1 ? "" : "s"} shared with another shown model: ${model.rankCounts
               .map((n, r) => (n ? `${r + 1}${r === 0 ? "st" : r === 1 ? "nd" : r === 2 ? "rd" : "th"} on ${n} (${Math.round((n / total) * 100)}%)` : "")) // codespell:ignore nd
               .filter(Boolean)
-              .join(", ")}`
+              .join(", ")}. Median ${nth(median ?? 0)}: at least half its pairs rank there or better (darker bar).`
           : `${name}: no (dataset, task) pair shared with another shown model`
       }
     >
       <strong className="pw-cell__name">{name}</strong>
+      {median !== undefined && <span className="pw-cell__median">median {nth(median)}</span>}
       <div className="pw-ranks" aria-hidden>
         {share.map((s, r) => (
           <div key={r} className="pw-ranks__row">
             <span className="pw-ranks__label">{r + 1}</span>
             <span className="pw-ranks__track">
-              {s > 0 && <span className={r === top ? "pw-ranks__bar pw-ranks__bar--top" : "pw-ranks__bar"} style={{ width: `${s * 100}%` }} />}
+              {s > 0 && <span className={r + 1 === median ? "pw-ranks__bar pw-ranks__bar--top" : "pw-ranks__bar"} style={{ width: `${s * 100}%` }} />}
             </span>
           </div>
         ))}
@@ -335,12 +338,21 @@ export function PairwiseView({
           ? "as a 2D box plot with δ on both axes (right and up = row better), so it sits on the cell's diagonal: whiskers span 95% of draws in both directions, the box the middle 50%, with a crosshair at the median and a dot at the observed δ. "
           : "as a histogram. "}
         All cells share the axis, from {sgn(axis[0], 2)} to {sgn(axis[1], 2)}
-        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row shows the difference move sideways and down a column, up and down; the dashed lines are 0, the grey band ±d. On the diagonal: how each model's rank is distributed over its (dataset, task) pairs: on each pair, the shown models with a result there are ranked by their score (1 at the top; a pair only it has is left out). The models present differ from pair to pair, so a rank on one pair is not out of the same field as on another; hover for the counts. Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and hatched cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty; a dashed empty cell means the two models share no pair.{" "}
+        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row shows the difference move sideways and down a column, up and down; the dashed lines are 0, the grey band ±d. On the diagonal: how each model's rank is distributed over its (dataset, task) pairs: on each pair, the shown models with a result there are ranked by their score (1 at the top; a pair only it has is left out). The models present differ from pair to pair, so a rank on one pair is not out of the same field as on another. The darker bar is the median rank (at least half its pairs rank there or better); hover for the counts. Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and hatched cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty; a dashed empty cell means the two models share no pair.{" "}
         <strong>
           {pw.withDraws === 0
             ? `Uncertainty from resampling the ${pw.units} (dataset, task) pairs only: no result carries patient-level bootstrap draws yet.`
             : `Uncertainty from resampling the ${pw.units} (dataset, task) pairs, and from patient-level bootstrap draws for ${pw.withDraws} of ${pw.results} results.`}
         </strong>
+      </p>
+      <p className="pw__note">
+        <strong>Why the order and the diagonal can disagree.</strong> The order comes from head-to-heads (a Copeland ranking): each pair of models
+        is compared on the (dataset, task) pairs both have, the one that wins more of them wins the head-to-head, and models rank by head-to-heads
+        won minus lost. The diagonal instead ranks a model against <em>everyone</em> present on each pair. So a model can be listed above one whose
+        ranks look better: it may face the strongest models on most of its pairs, or win big on one dataset but lose elsewhere (many first places
+        on one dataset make a tall rank-1 bar without winning the head-to-heads, which count every shared pair). A model with few pairs also has a
+        noisier histogram. The median rank is usually close to the listed position; the cells below the diagonal show each head-to-head, and the
+        Model weaknesses view lists where a model ranks low.
       </p>
       <div className="filters pw__controls">
         <label className="field field--narrow" title="Differences within ±d count as practically equivalent">

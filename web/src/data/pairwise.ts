@@ -104,6 +104,22 @@ export function rng(seed: number): () => number {
 }
 
 /**
+ * The median of a rank histogram (`counts[r]` = units ranked r + 1): the 1-based rank by which at least
+ * half the units are counted; undefined when there are none. Unlike the most frequent rank, it follows
+ * the bulk of a split record (e.g. first on a quarter of the units, mid-field on the rest).
+ */
+export function medianRank(counts: readonly number[]): number | undefined {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) return undefined;
+  let seen = 0;
+  for (let r = 0; r < counts.length; r++) {
+    seen += counts[r];
+    if (seen * 2 >= total) return r + 1;
+  }
+  return undefined;
+}
+
+/**
  * Builds the figure's numbers for `rows` (already filtered to the view). `order` lists entry keys
  * (see `entryKey`) top to bottom; entries not in it follow, by mean. Only the `tasks` given are used,
  * when given.
