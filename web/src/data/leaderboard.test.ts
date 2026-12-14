@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { buildMatrix, comparableValue, countsInComparisons, DATASET_ROWS, headToHead, isAuroc, matrixHasSubset, rankModels, unitBreakdown, withBaseRanks } from "./leaderboard";
+import {
+  buildMatrix,
+  CHANCE_AUROC,
+  comparableValue,
+  countsInComparisons,
+  DATASET_ROWS,
+  headToHead,
+  isAuroc,
+  matrixHasNoMetrics,
+  matrixHasSubset,
+  noMetricsReason,
+  rankModels,
+  unitBreakdown,
+  withBaseRanks,
+} from "./leaderboard";
 import { toRow } from "./normalize";
 
 const ctx = { id: "t:1", source: "accepted" as const, sourceRef: "test" };
@@ -320,6 +334,85 @@ describe("results on a subset of the held-out split", () => {
       ["b", 1, 1],
       ["a", 2, 1],
       ["g", undefined, 0],
+    ]);
+  });
+});
+
+describe("runs without metrics (status unsupported or failed)", () => {
+  // MEDS-DEV's `status` block: such a result has no metrics (`result` is `{}`).
+  const statusIn = (dataset: string, model: string, task: string, status: object, timestamp = "2025-10-17T17:49:30+00:00") =>
+    toRow(
+      { dataset, task, model, timestamp, version: "0.0.12", result: {}, status },
+      { ...ctx, id: `accepted:${dataset}:${model}:${task}:${timestamp}:status` },
+    );
+  const AUC = "roc_auc_score";
+  const CAL = "calibration_error";
+  const unsupported = (d: string, m: string, t: string) => statusIn(d, m, t, { unsupported: true });
+  const failed = (d: string, m: string, t: string) => statusIn(d, m, t, { failed: true });
+
+  it("reads the reason from the status block", () => {
+    expect(noMetricsReason(unsupported("D", "a", "t"))).toBe("unsupported");
+    expect(noMetricsReason(failed("D", "a", "t"))).toBe("failed");
+    expect(noMetricsReason(statusIn("D", "a", "t", { converged: false }))).toBeUndefined();
+    expect(noMetricsReason(rowIn("D", "a", "t", 0.7))).toBeUndefined();
+  });
+
+  it("counts at chance level for AUROC, and not at all for a metric without a fixed chance level", () => {
+    expect(CHANCE_AUROC).toBe(0.5);
+    expect(comparableValue(unsupported("D", "a", "t"), "w", AUC)).toBe(0.5);
+    expect(comparableValue(failed("D", "a", "t"), "w", AUC)).toBe(0.5);
+    expect(comparableValue(unsupported("D", "a", "t"), "w", CAL)).toBeUndefined();
+    // Under any weighting: the run has no metrics under any.
+    expect(comparableValue(unsupported("D", "a", "t"), "other", AUC)).toBe(0.5);
+  });
+
+  it("buildMatrix: ranks an unsupported run at chance level instead of leaving the row out", () => {
+    const rows = [rowIn("D", "a", "t1", 0.8), unsupported("D", "b", "t1"), rowIn("D", "a", "t2", 0.6), rowIn("D", "b", "t2", 0.7)];
+    const m = buildMatrix(rows, "w", AUC);
+    const b = m.entries.find((e) => e.key === "b");
+    expect(b?.cells.get("t1")).toMatchObject({ value: 0.5, rank: 2 });
+    expect(b?.cells.get("t1")?.parts[0]).toMatchObject({ value: 0.5, noMetrics: "unsupported" });
+    expect(b).toMatchObject({ tasksCovered: 2, meanRank: 1.5 });
+    expect(b?.meanValue).toBeCloseTo((0.5 + 0.7) / 2, 12);
+    // t1 is b's last place, as for a missing result, but now with a value: its mean includes chance level.
+    expect(m.entries.map((e) => e.key)).toEqual(["a", "b"]);
+    expect(matrixHasNoMetrics(m)).toBe(true);
+  });
+
+  it("buildMatrix: below chance loses to an unsupported run", () => {
+    const m = buildMatrix([rowIn("D", "a", "t1", 0.45), failed("D", "b", "t1")], "w", AUC);
+    expect(m.entries.find((e) => e.key === "b")?.cells.get("t1")).toMatchObject({ rank: 1, best: true });
+  });
+
+  it("buildMatrix: shows the run, unranked, for a metric without a fixed chance level", () => {
+    const m = buildMatrix([rowIn("D", "a", "t1", 0.1), unsupported("D", "b", "t1")], "w", CAL);
+    const cell = m.entries.find((e) => e.key === "b")?.cells.get("t1");
+    expect(cell?.value).toBeNull();
+    expect(cell?.rank).toBeUndefined();
+    expect(cell?.parts[0]).toMatchObject({ value: null, noMetrics: "unsupported" });
+    expect(matrixHasNoMetrics(m)).toBe(true);
+    expect(matrixHasNoMetrics(buildMatrix([rowIn("D", "a", "t1", 0.1)], "w", CAL))).toBe(false);
+  });
+
+  it("rankModels: an unsupported unit counts at chance level in head-to-heads", () => {
+    // b beats a on t2 but cannot do t1 and t3: at chance level there, b loses the pair (1 unit of 3).
+    const rows = [
+      rowIn("D", "a", "t1", 0.8),
+      rowIn("D", "a", "t2", 0.6),
+      rowIn("D", "a", "t3", 0.7),
+      unsupported("D", "b", "t1"),
+      rowIn("D", "b", "t2", 0.9),
+      unsupported("D", "b", "t3"),
+    ];
+    const r = rankModels(rows, "w", AUC);
+    expect(r.map((m) => [m.key, m.rank, m.units])).toEqual([
+      ["a", 1, 3],
+      ["b", 2, 3],
+    ]);
+    // Leaving them out (the old behaviour) would have made b win its only shared unit.
+    expect(rankModels(rows, "w", CAL).map((m) => [m.key, m.units])).toEqual([
+      ["a", 3],
+      ["b", 1],
     ]);
   });
 });

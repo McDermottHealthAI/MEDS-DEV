@@ -1,3 +1,5 @@
+import { DEFAULT_METRIC, noMetricsReason } from "../data/leaderboard";
+import { noMetricsTitle } from "../data/noMetrics";
 import { describeSubset } from "../data/normalize";
 import { SUBSET_LEGEND, SUBSET_MARK, formatValue, subsetMarkTitle } from "../data/subsetMark";
 import type { EvaluationSubset, ResultRow, SourceKind } from "../data/types";
@@ -53,10 +55,29 @@ export function SubsetBadge({ subset }: { subset?: EvaluationSubset }) {
   );
 }
 
+/** How a run ended when it did not simply succeed (MEDS-DEV's `status` block): unsupported, failed, or not converged. */
+export function StatusBadge({ row }: { row: Pick<ResultRow, "status"> }) {
+  const reason = noMetricsReason(row);
+  if (reason)
+    return (
+      <span className={`badge status-${reason}`} title={noMetricsTitle(reason, DEFAULT_METRIC)}>
+        {reason}
+      </span>
+    );
+  if (row.status?.converged === false)
+    return (
+      <span className="badge status-unconverged" title="Training did not converge: read these metrics with care.">
+        not converged
+      </span>
+    );
+  return null;
+}
+
 export function RowBadges({ row }: { row: ResultRow }) {
   return (
     <>
       <SourceBadge source={row.source} />
+      <StatusBadge row={row} />
       <SubsetBadge subset={row.subset} />
       {row.askMeds && <AskMedsBadge />}
       <UnregisteredBadge kinds={row.unregistered} />
