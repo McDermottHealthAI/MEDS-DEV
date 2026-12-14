@@ -99,8 +99,9 @@ export function App() {
   const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : modelPage ? "models" : viewParam === "explore" || PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
-  const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
-  const sources = useMemo(() => new Set(sourcesParam.split(",") as SourceKind[]), [sourcesParam]);
+  const availableSources = useMemo(() => ALL_SOURCES.filter((s) => cfg.pending || s !== "pending"), [cfg.pending]);
+  const [sourcesParam, setSourcesParam] = useQueryState("sources", availableSources.join(","));
+  const sources = useMemo(() => new Set(availableSources.filter((s) => sourcesParam.split(",").includes(s))), [availableSources, sourcesParam]);
   // Leaderboard view: the overall ranking, one dataset, tasks averaged across the chosen datasets, or
   // each dataset's tasks pooled. Without `lb`, the overall ranking; but an older link that names a
   // dataset (`?view=leaderboard&dataset=X`, from before the overall ranking) still opens that dataset.
@@ -292,7 +293,7 @@ export function App() {
     const next = new Set(sources);
     if (next.has(s)) next.delete(s);
     else next.add(s);
-    setSourcesParam(ALL_SOURCES.filter((x) => next.has(x)).join(","));
+    setSourcesParam(availableSources.filter((x) => next.has(x)).join(","));
   };
   const counts = (s: SourceKind) => data?.rows.filter((r) => r.source === s).length ?? 0;
   const modelsShown = new Set(lbRows.map((r) => r.model)).size;
@@ -320,11 +321,11 @@ export function App() {
   return (
     <div className="site">
       <ModelLabelContext.Provider value={modelLabel}>
-      <Navbar page={page} onNavigate={navigate} statuses={data?.statuses ?? []} onOpenDebug={() => setDebugOpen(true)} repo={cfg.repo} />
+      <Navbar page={page} onNavigate={navigate} statuses={data?.statuses.filter((s) => cfg.pending || s.key !== "pending") ?? []} onOpenDebug={() => setDebugOpen(true)} repo={cfg.repo} />
 
       {cfg.fixtures && (
         <div className="announcement">
-          Fixture mode (<code>?data=fixtures</code>): offline sample data; pending and local Ask-MEDS results are synthetic.
+          Fixture mode (<code>?data=fixtures</code>): offline sample data; {cfg.pending ? "pending and local" : "local"} Ask-MEDS results are synthetic.
         </div>
       )}
 
@@ -334,7 +335,7 @@ export function App() {
       <div className="site-main">
         {debug}
 
-        {!data && <LoadingScreen statuses={progress} error={loadError} onRetry={() => void reload(true)} />}
+        {!data && <LoadingScreen statuses={progress.filter((s) => cfg.pending || s.key !== "pending")} error={loadError} onRetry={() => void reload(true)} />}
 
         {page === "home" && data && (
           <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} onOpenDataset={openDataset} onSelect={setSelected} />
@@ -454,7 +455,7 @@ export function App() {
                 (matchParam === "1"
                   ? `Only ${lbView === "pooled" ? "tasks" : "datasets"} that every model in a row has a result for are averaged, so each row compares like with like. `
                   : `Models in a row may be averaged over different ${lbView === "pooled" ? "tasks" : "datasets"} (see n), so their ranking is not like for like; tick "Same ${lbView === "pooled" ? "tasks" : "datasets"} only" to compare on shared ones. `)}
-              Pending and local results get their own {lbView === "overall" ? "rows" : lbView === "pairwise" ? "rows and columns" : lbView === "cost" ? "points and rows" : lbView === "weak" ? "entries in the model list" : "columns"} and are marked.
+              {cfg.pending ? "Pending and local" : "Local"} results get their own {lbView === "overall" ? "rows" : lbView === "pairwise" ? "rows and columns" : lbView === "cost" ? "points and rows" : lbView === "weak" ? "entries in the model list" : "columns"} and are marked.
             </p>
 
             {multi ? (
@@ -576,7 +577,7 @@ export function App() {
               <div className="field">
                 <span className="field__label">Results</span>
                 <ul className="pills">
-                  {ALL_SOURCES.map((s) => (
+                  {availableSources.map((s) => (
                     <li
                       key={s}
                       className={`pills__item${sources.has(s) ? " pills__item--active" : ""}`}
