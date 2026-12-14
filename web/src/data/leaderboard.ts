@@ -18,13 +18,28 @@ export function metricValue(row: ResultRow, weighting: string, metric: string): 
   return row.metrics[weighting]?.[metric];
 }
 
+/** Whether `metric` is the area under the ROC curve (MEDS-DEV's `roc_auc_score`), under any weighting. */
+export function isAuroc(metric: string): boolean {
+  return /^(roc_auc(_score)?|auroc)$/i.test(metric);
+}
+
 /**
- * The value a result brings to comparisons between models (ranks, means, head-to-heads, pairwise, cost,
- * weaknesses): its `metricValue`, but none for a result on a subset of the held-out split (`row.subset`), whose
- * metrics are not comparable with whole-split ones. Such a result is still shown, marked, where it is the only one.
+ * Whether a result's `metric` counts in comparisons between models. The one rule for results on a subset of the
+ * held-out split (`row.subset`): AUROC does not depend on prevalence (a balanced subset changes its variance, not
+ * its expected value), so a valid subset's AUROC counts; every other metric (average precision, calibration,
+ * accuracy, F1, Brier, ...) does, so it does not, and neither does anything from a malformed block.
+ */
+export function countsInComparisons(row: Pick<ResultRow, "subset">, metric: string): boolean {
+  return !row.subset || (row.subset.valid && isAuroc(metric));
+}
+
+/**
+ * The value a result brings to comparisons between models (colours, ranks, means, head-to-heads, pairwise,
+ * weaknesses, the model page's means): its `metricValue`, or none when it does not count (see
+ * `countsInComparisons`). Such a value is still shown, marked, where it is the only one.
  */
 export function comparableValue(row: ResultRow, weighting: string, metric: string): number | null | undefined {
-  return row.subset ? undefined : metricValue(row, weighting, metric);
+  return countsInComparisons(row, metric) ? metricValue(row, weighting, metric) : undefined;
 }
 
 /** All weightings, and the metrics seen under each, across `rows`. */
@@ -51,12 +66,13 @@ export function entryKey(row: Pick<ResultRow, "model" | "source">): string {
 export interface Part {
   /** The dataset (task rows) or the task (dataset rows) this value comes from. */
   unit: string;
-  /** Null without a value, and for a result on a subset (see `subsetValue`). */
+  /** Null without a value, and for a subset result's value that does not count (see `subsetValue`). */
   value: number | null;
   row: ResultRow;
   /**
-   * When `row` is on a subset of the held-out split (only when the unit has no whole-split result): its value,
-   * shown marked but left out of the cell's mean, ranks and comparisons (see `comparableValue`).
+   * When `row` is on a subset of the held-out split (only when the unit has no whole-split result) and its value
+   * does not count (any metric but AUROC, see `countsInComparisons`): that value, shown marked but left out of the
+   * cell's mean, ranks and comparisons. A subset AUROC is in `value`, like a whole-split one.
    */
   subsetValue?: number | null;
   /** All results for this model, row and unit, newest first. */
@@ -171,7 +187,7 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
         .map(([unit, rs]) => {
           const all = newestFirst(rs);
           const value = comparableValue(all[0], weighting, metric) ?? null;
-          return all[0].subset
+          return !countsInComparisons(all[0], metric)
             ? { unit, value, row: all[0], all, subsetValue: metricValue(all[0], weighting, metric) ?? null }
             : { unit, value, row: all[0], all };
         });
@@ -366,9 +382,9 @@ export interface UnitLine {
   best: Set<string>;
 }
 
-/** Whether any cell of `matrix` holds a subset result's value (`Part.subsetValue`): then the table gets the asterisk's legend. */
+/** Whether any cell of `matrix` shows a subset result's value (counted or not): then the table gets the asterisk's legend. */
 export function matrixHasSubset(matrix: Matrix): boolean {
-  return matrix.entries.some((e) => [...e.cells.values()].some((c) => c.parts.some((p) => p.subsetValue !== undefined)));
+  return matrix.entries.some((e) => [...e.cells.values()].some((c) => c.parts.some((p) => p.row.subset !== undefined)));
 }
 
 /** The units behind a row's cells, sorted, each with every model's value: the row's breakdown. */

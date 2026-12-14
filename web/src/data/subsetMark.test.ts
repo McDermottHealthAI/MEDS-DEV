@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toRow } from "./normalize";
-import { SUBSET_LEGEND, formatValue, hasSubsetValue, subsetMarkTitle } from "./subsetMark";
+import { SUBSET_LEGEND, aurocStandardError, formatValue, hasSubsetValue, subsetMarkTitle } from "./subsetMark";
 
 // Synthetic counts, as parsed from MEDS-DEV's `evaluation_subset` block.
 const SUBSET = { selection: "balanced", seed: 0, nSamples: 40, nPositive: 20, ofNSamples: 421, ofNPositive: 40, valid: true };
@@ -32,12 +32,19 @@ describe("formatValue", () => {
 });
 
 describe("subsetMarkTitle", () => {
-  it("gives the counts, or says the block is malformed", () => {
-    expect(subsetMarkTitle(SUBSET)).toBe(
+  it("gives the counts, and says per metric whether the value is ranked", () => {
+    expect(subsetMarkTitle(SUBSET, "average_precision_score", 0.5)).toBe(
       "Evaluated on a subset of the held-out split: 40 of 421 prediction times (20 positive). " +
         "Not comparable with whole-split results; left out of rankings and averages.",
     );
-    expect(subsetMarkTitle({ valid: false })).toMatch(/malformed/);
+    expect(subsetMarkTitle(SUBSET, "roc_auc_score", 0.75)).toBe(
+      "Evaluated on a subset of the held-out split: 40 of 421 prediction times (20 positive). " +
+        "Counted in rankings: AUROC does not depend on prevalence, but a 20+20 subset is noisier (standard error about ±0.08).",
+    );
+    expect(subsetMarkTitle({ valid: false }, "roc_auc_score")).toBe(
+      "Evaluated on a subset of the held-out split (its evaluation_subset block is malformed). " +
+        "Not comparable with whole-split results; left out of rankings and averages.",
+    );
     expect(SUBSET_LEGEND).toBe("* evaluated on a held-out subset");
   });
 });
@@ -50,5 +57,13 @@ describe("hasSubsetValue (the legend)", () => {
     expect(hasSubsetValue([whole, sub], "w", "roc_auc_score")).toBe(true);
     expect(hasSubsetValue([whole, sub], "w", "average_precision_score")).toBe(false);
     expect(hasSubsetValue([], "w", "roc_auc_score")).toBe(false);
+  });
+});
+
+describe("aurocStandardError", () => {
+  it("follows Hanley and McNeil: larger on 20+20 than on the whole split, undefined without both classes", () => {
+    expect(aurocStandardError(0.75, 20, 20)).toBeCloseTo(0.0779, 3);
+    expect(aurocStandardError(0.75, 40, 381)! < aurocStandardError(0.75, 20, 20)!).toBe(true);
+    expect(aurocStandardError(0.75, 0, 20)).toBeUndefined();
   });
 });

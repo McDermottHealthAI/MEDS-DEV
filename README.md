@@ -92,10 +92,16 @@ current release.
     accepted model's score.
 - **Results on a subset of the held-out split** (an `evaluation_subset` block, e.g. 20 positives and 20 negatives
     chosen by MEDS-DEV for an expensive generative model) get a `subset 40/421` badge whose tooltip, and the result
-    drawer, give the counts, selection and seed. Their metrics are not comparable with whole-split ones (a balanced
-    subset has 50% prevalence), so they never count in a ranking, mean, head-to-head, pairwise comparison, cost point
-    or weakness rank. They are listed in the results tables and shown, marked and unranked, in a leaderboard cell
-    that has no whole-split result. A malformed block is flagged as a problem and the result still counts as a subset one.
+    drawer, give the counts, selection and seed, and each of their values is shown in italics with an asterisk
+    (`0.694*`, footnoted under the table). AUROC does not depend on prevalence (a balanced subset changes its variance,
+    not its expected value), so a subset AUROC is coloured and counts in rankings, means, head-to-heads, pairwise
+    comparisons and weakness ranks like a whole-split one; the asterisk's tooltip gives its larger standard error.
+    Every other metric (average precision, calibration, accuracy, F1, Brier, ...) is not comparable with whole-split
+    ones (a balanced subset has 50% prevalence): it is shown, uncoloured and unranked, only where the leaderboard has
+    no whole-split result, and never counts. The rule lives in `countsInComparisons`
+    ([`web/src/data/leaderboard.ts`](web/src/data/leaderboard.ts)). The cost view leaves subset results out whatever
+    the metric, since a subset's compute is not a whole-split run's. A malformed block is flagged as a problem; such a
+    result still counts as a subset one, and none of its metrics count.
 - **Newest result:** of several results for the same dataset, task and model, every view uses the newest by
     `timestamp`, except that a whole-split result always comes before a subset one, whatever their timestamps; on a
     tie (a resubmission of the same run, e.g. to add its `compute` block) the later submission wins:

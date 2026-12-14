@@ -87,7 +87,7 @@ export function ResultsTable({
                   <ModelPill name={r.model} color={colors.get(r.model)} />
                 </td>
                 <td className="num">
-                  <MetricValue value={metricValue(r, weighting, metric)} digits={4} subset={r.subset} />
+                  <MetricValue value={metricValue(r, weighting, metric)} digits={4} subset={r.subset} metric={metric} />
                 </td>
                 <td>
                   <code className="muted">{r.version}</code>

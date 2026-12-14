@@ -225,6 +225,8 @@ html[data-theme="dark"] .subset-mark { color: #ffc999; }
 .heatmap .cell.empty, .heatmap .cell.null { background: var(--surface-alt); color: var(--muted); cursor: default; font-weight: 400; }
 .heatmap .cell.null { cursor: pointer; }
 .heatmap .subset-value { font-style: italic; }
+/* On a coloured cell (a counted subset AUROC) the asterisk takes the cell's ink. */
+.heatmap .cell:not(.null) .subset-mark { color: inherit; }
 .heatmap .subset-value sup { margin-left: 0.15rem; font-style: normal; font-weight: 600; color: #7a3a00; }
 html[data-theme="dark"] .heatmap .subset-value sup { color: #ffc999; }
 .heatmap sup { font-size: var(--fs-xs); margin-left: 2px; }

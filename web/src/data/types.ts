@@ -66,8 +66,9 @@ export interface ResultStatus {
 /**
  * A result's `evaluation_subset` block (MEDS-DEV's `src/MEDS_DEV/evaluation/subset.py`): the metrics were
  * computed on a subset of the held-out split that MEDS-DEV chose (e.g. 20 positives and 20 negatives for an
- * expensive generative model), not on all of it. Such metrics are not comparable with whole-split ones (a
- * balanced subset has 50% prevalence), so these results are shown, marked, but never ranked or averaged.
+ * expensive generative model), not on all of it. Most metrics are then not comparable with whole-split ones (a
+ * balanced subset has 50% prevalence) and are shown, marked, but never ranked or averaged; AUROC does not depend
+ * on prevalence, so it is ranked like a whole-split one (see `countsInComparisons`), and still marked.
  */
 export interface EvaluationSubset {
   /** `"balanced"` or `"stratified"`. */
@@ -114,7 +115,7 @@ export interface ResultRow {
   status?: ResultStatus;
   /**
    * Set when the result carries an `evaluation_subset` block (even a malformed one): its metrics come from part
-   * of the held-out split, so they are left out of every ranking and aggregate (see `comparableValue`).
+   * of the held-out split, so only its AUROC counts in rankings and aggregates (see `countsInComparisons`).
    */
   subset?: EvaluationSubset;
 

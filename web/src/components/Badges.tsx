@@ -42,7 +42,7 @@ export function ProblemBadge({ problems }: { problems: string[] }) {
   );
 }
 
-/** A result evaluated on a subset of the held-out split (`evaluation_subset`): not comparable, not ranked. */
+/** A result evaluated on a subset of the held-out split (`evaluation_subset`): only its AUROC is ranked. */
 export function SubsetBadge({ subset }: { subset?: EvaluationSubset }) {
   if (!subset) return null;
   const { label, text } = describeSubset(subset);
@@ -68,15 +68,28 @@ export function RowBadges({ row }: { row: ResultRow }) {
 export const fmt = (v: number | null | undefined, digits = 3) => formatValue(v, digits);
 
 /**
- * A result's metric value as displayed. On a subset result (`subset` given) a present value gets an asterisk,
- * with the subset's counts in its tooltip and a spoken equivalent; the number itself stays plain text.
+ * A result's value of `metric` as displayed. On a subset result (`subset` given) a present value gets an asterisk,
+ * with the subset's counts and whether the value is ranked in its tooltip (`title` replaces it, e.g. for a mean),
+ * and a spoken equivalent; the number itself stays plain text.
  */
-export function MetricValue({ value, digits = 3, subset }: { value: number | null | undefined; digits?: number; subset?: EvaluationSubset }) {
+export function MetricValue({
+  value,
+  digits = 3,
+  subset,
+  metric,
+  title,
+}: {
+  value: number | null | undefined;
+  digits?: number;
+  subset?: EvaluationSubset;
+  metric: string;
+  title?: string;
+}) {
   if (!subset || value === undefined) return <>{fmt(value, digits)}</>;
   return (
     <>
       {fmt(value, digits)}
-      <span className="subset-mark" title={subsetMarkTitle(subset)}>
+      <span className="subset-mark" title={title ?? subsetMarkTitle(subset, metric, value)}>
         <span aria-hidden="true">{SUBSET_MARK}</span>
         <span className="visually-hidden"> (evaluated on a held-out subset)</span>
       </span>

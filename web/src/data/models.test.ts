@@ -11,7 +11,7 @@ const row = (dataset: string, task: string, auc: number | null, opts: { model?: 
       model: opts.model ?? "m",
       timestamp: opts.ts ?? "2025-01-01T00:00:00+00:00",
       version: "0.0.12",
-      result: { w: { roc_auc_score: auc } },
+      result: { w: { roc_auc_score: auc, average_precision_score: auc } },
     },
     { id: `${dataset}:${task}:${opts.ts}:${opts.source}:${opts.model}`, source: opts.source ?? "accepted", sourceRef: "test" },
   );
@@ -77,13 +77,17 @@ describe("modelResultSummary with results on a subset of the held-out split", ()
   const SUBSET = { selection: "balanced", seed: 0, n_samples: 40, n_positive: 20, of_n_samples: 421, of_n_positive: 40 };
   const sub = (r: ResultRow) => toRow({ ...(r.raw as object), evaluation_subset: SUBSET }, { id: `${r.id}:subset`, source: r.source, sourceRef: "test" });
 
-  it("leaves them out of the mean, and keeps an older whole-split result over a newer subset one", () => {
-    const s = modelResultSummary(
-      [row("A", "t1", 0.7), sub(row("A", "t1", 0.1, { ts: "2026-01-01T00:00:00Z" })), sub(row("A", "t2", 0.99))],
-      "m",
-      "w",
-      "roc_auc_score",
-    );
+  const rows = [row("A", "t1", 0.7), sub(row("A", "t1", 0.1, { ts: "2026-01-01T00:00:00Z" })), sub(row("A", "t2", 0.99))];
+
+  it("averages a subset AUROC, but keeps an older whole-split result over a newer subset one", () => {
+    const s = modelResultSummary(rows, "m", "w", "roc_auc_score");
+    expect(s[0].stats?.n).toBe(2);
+    expect(s[0].stats?.mean).toBeCloseTo((0.7 + 0.99) / 2, 12);
+    expect(s[0].best).toEqual({ task: "t2", value: 0.99 });
+  });
+
+  it("leaves a subset's other metrics out of the mean", () => {
+    const s = modelResultSummary(rows, "m", "w", "average_precision_score");
     expect(s[0].stats).toEqual({ n: 1, mean: 0.7 });
     expect(s[0].best).toEqual({ task: "t1", value: 0.7 });
   });
