@@ -1081,3 +1081,4 @@ html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .mc-detail > td { padding: 0.25rem 0 0.75rem 1.4rem; background: var(--ifm-color-emphasis-100); }
 .mc-tasks { width: 100%; font-size: var(--fs-sm); }
 .mc-tasks td, .mc-tasks th { padding: 0.2rem 0.6rem; }
+.mc-dataset th { text-align: left; background: var(--ifm-color-emphasis-100); padding-top: 0.6rem; }

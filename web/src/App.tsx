@@ -369,6 +369,7 @@ export function App() {
             onBack={() => navigate("tasks")}
             onLeaderboard={(ds) => navigate("leaderboard", ds)}
             onOpenDataset={openDataset}
+            onSelect={setSelected}
           />
         )}
         {modelPage && data && (

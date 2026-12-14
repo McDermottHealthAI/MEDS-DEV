@@ -22,6 +22,7 @@ import { EditLink, ViewLink } from "./FileLinks";
 import { ReadmeDetails } from "./Markdown";
 import { Refs, plain, taskLabel, useEntities } from "./EntityPages";
 import { ModelPill } from "./ModelPill";
+import { TaskCompute } from "./TaskCompute";
 
 type Loaded = { state: "idle" | "loading" } | { state: "ok"; text: string } | { state: "error"; error: string };
 
@@ -207,6 +208,7 @@ export function TaskPage({
   onBack,
   onLeaderboard,
   onOpenDataset,
+  onSelect,
 }: {
   task: string;
   registry: Registry;
@@ -216,6 +218,7 @@ export function TaskPage({
   onBack: () => void;
   onLeaderboard: (dataset: string) => void;
   onOpenDataset: (name: string) => void;
+  onSelect: (row: ResultRow) => void;
 }) {
   const { repo } = cfg;
   const { o, papers } = useEntities(registry, rows, repo);
@@ -368,6 +371,8 @@ export function TaskPage({
           </div>
         )}
       </section>
+
+      <TaskCompute rows={rows} task={task} colors={colors} onSelect={onSelect} />
 
       {info.registered && <FigureSection task={task} cfg={cfg} fetchText={fetchText} config={config} />}
 

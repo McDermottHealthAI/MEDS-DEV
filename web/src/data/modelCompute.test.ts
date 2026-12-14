@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hardwareLabel, modelCompute } from "./modelCompute";
+import { hardwareLabel, modelCompute, taskCompute } from "./modelCompute";
 import { toRow } from "./normalize";
 import type { ResultRow } from "./types";
 
@@ -11,7 +11,7 @@ const row = (
   dataset: string,
   task: string,
   compute?: { run?: Record<string, unknown>; shared?: Record<string, unknown> },
-  opts: { ts?: string; status?: Record<string, unknown> } = {},
+  opts: { ts?: string; status?: Record<string, unknown>; source?: ResultRow["source"] } = {},
 ): ResultRow =>
   toRow(
     {
@@ -26,7 +26,7 @@ const row = (
         compute: { jobs: Object.fromEntries(Object.entries(compute).map(([k, v]) => [k, { source: "scheduler", ...v }])) },
       }),
     },
-    { id: `t:${n++}`, source: "accepted", sourceRef: "test" },
+    { id: `t:${n++}`, source: opts.source ?? "accepted", sourceRef: "test" },
   );
 
 const PRE = { wall_seconds: 7200, peak_memory_bytes: 100 * GB, cpu_seconds: 20000, cpus: 8, gpus: 1 };
@@ -79,5 +79,31 @@ describe("modelCompute", () => {
     expect(hardwareLabel({ cpus: 4, gpus: 2, gpuType: "a100" })).toBe("4 CPUs · 2 GPUs (a100)");
     expect(hardwareLabel({ cpus: 8, gpus: 0 })).toBe("8 CPUs");
     expect(hardwareLabel({ wallSeconds: 3 })).toBeUndefined();
+  });
+});
+
+describe("taskCompute", () => {
+  it("gives each dataset's models on one task, fastest first, with their pretraining", () => {
+    const rows = [
+      row("slow", "D1", "t", { run: run(300, 9) }),
+      row("pre", "D1", "t", { run: run(60, 4), shared: PRE }),
+      row("pre", "D1", "t", { run: run(50, 4), shared: PRE }, { ts: "2025-03-01T00:00:00Z", source: "pending" }),
+      row("old", "D1", "t", { run: run(5, 1) }, { ts: "2024-01-01T00:00:00Z" }),
+      row("old", "D1", "t", { run: run(7, 1) }, { ts: "2025-01-01T00:00:00Z" }),
+      row("pre", "D2", "t", { run: run(40, 3), shared: PRE }),
+      row("pre", "D1", "other", { run: run(1, 1) }),
+      row("none", "D1", "t"),
+    ];
+    const [d1, d2] = taskCompute(rows, "t");
+    expect(d1.dataset).toBe("D1");
+    expect(d1.entries.map((e) => [e.key, e.run?.wallSeconds])).toEqual([
+      ["old", 7],
+      ["pre [pending]", 50],
+      ["pre", 60],
+      ["slow", 300],
+    ]);
+    expect(d1.entries[2].shared?.wallSeconds).toBe(7200);
+    expect(d1.entries[2].hardware).toBe("8 CPUs · 1 GPU");
+    expect(d2.entries.map((e) => e.key)).toEqual(["pre"]);
   });
 });
