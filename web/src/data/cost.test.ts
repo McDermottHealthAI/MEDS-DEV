@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costTicks, costView, formatBytes, formatDuration, median, paretoFrontier, resultCost } from "./cost";
+import { costTicks, costView, formatBytes, formatDuration, median, paretoFrontier, resultCost, subsetCostText } from "./cost";
 import { toRow } from "./normalize";
 import type { ResultRow } from "./types";
 
@@ -202,20 +202,59 @@ describe("costView with results on a subset of the held-out split", () => {
   const SUBSET = { selection: "balanced", seed: 0, n_samples: 40, n_positive: 20, of_n_samples: 421, of_n_positive: 40 };
   const sub = (r: ResultRow) => toRow({ ...(r.raw as object), evaluation_subset: SUBSET }, { id: `${r.id}:subset`, source: r.source, sourceRef: "test" });
 
-  it("leaves them out of the model's numbers, but splits the shared job over them too", () => {
-    const shared = { wall_seconds: 900 };
-    const rows = [
-      row("a", "t1", 0.8, { run: { wall_seconds: 10 }, shared }),
-      sub(row("a", "t2", 0.99, { run: { wall_seconds: 1 }, shared })),
-      sub(row("a", "t3", 0.99, { run: { wall_seconds: 1 }, shared })),
-      // A newer subset result does not replace the older whole-split one.
-      sub(row("a", "t1", 0.1, { run: { wall_seconds: 1 }, shared }, { ts: "2026-01-01T00:00:00Z" })),
-      sub(row("g", "t1", 0.9, { run: { wall_seconds: 1 } })),
-    ];
-    const v = costView(rows, "w", "roc_auc_score", { axis: "wall", basis: "amortized", agg: "median" });
-    expect(v.points.map((p) => p.key)).toEqual(["a"]);
-    // 10 + 900 / 3 results on D.
-    expect(v.points[0]).toMatchObject({ cost: 310, perf: 0.8, used: 1, results: 1 });
-    expect(v.table.map((t) => t.key)).toEqual(["a"]);
+  const shared = { wall_seconds: 900 };
+  const rows = [
+    row("a", "t1", 0.8, { run: { wall_seconds: 10 }, shared }),
+    sub(row("a", "t2", 0.6, { run: { wall_seconds: 4 }, shared })),
+    sub(row("a", "t3", 0.7, { run: { wall_seconds: 4 }, shared })),
+    // A newer subset result does not replace the older whole-split one.
+    sub(row("a", "t1", 0.1, { run: { wall_seconds: 1 }, shared }, { ts: "2026-01-01T00:00:00Z" })),
+    sub(row("g", "t1", 0.9, { run: { wall_seconds: 2 } })),
+  ];
+  const opts = { axis: "wall", basis: "amortized", agg: "median" } as const;
+
+  it("leaves them out of the model's numbers by default, but splits the shared job over them too", () => {
+    for (const v of [costView(rows, "w", "roc_auc_score", opts), costView(rows, "w", "roc_auc_score", { ...opts, includeSubset: false })]) {
+      expect(v.points.map((p) => p.key)).toEqual(["a"]);
+      // 10 + 900 / 3 results on D.
+      expect(v.points[0]).toMatchObject({ cost: 310, perf: 0.8, used: 1, results: 1, subsets: [] });
+      expect(v.table.map((t) => [t.key, t.subsets.length])).toEqual([["a", 0]]);
+      expect(v.valued).toBe(1);
+    }
+  });
+
+  it("includes subset AUROCs with their own compute when asked, where there is no whole-split result", () => {
+    const v = costView(rows, "w", "roc_auc_score", { ...opts, includeSubset: true });
+    expect(v.points.map((p) => p.key)).toEqual(["a", "g"]);
+    // a: t1 whole-split (10 + 300; the newer subset t1 result does not replace it), t2 and t3 subsets (4 + 300).
+    const a = v.points[0];
+    expect(a).toMatchObject({ cost: 304, perf: 0.7, used: 3, results: 3 });
+    expect(a.subsets.map((s) => [s.nSamples, s.ofNSamples])).toEqual([
+      [40, 421],
+      [40, 421],
+    ]);
+    expect(v.points[1]).toMatchObject({ cost: 2, perf: 0.9, used: 1 });
+    expect(v.table.map((t) => [t.key, t.results, t.subsets.length])).toEqual([
+      ["a", 3, 2],
+      ["g", 1, 1],
+    ]);
+    expect(v.valued).toBe(4);
+    // The shared job is split over the same three results whether the box is on or off.
+    expect(costView(rows, "w", "roc_auc_score", { ...opts, basis: "total", includeSubset: true }).points[0].cost).toBe(904);
+  });
+
+  it("says what the subset results behind a point are", () => {
+    const a = costView(rows, "w", "roc_auc_score", { ...opts, includeSubset: true }).points[0];
+    expect(subsetCostText(a.subsets, a.used)).toBe(
+      "2 of the 3 results were evaluated on a subset of 40 of 421 held-out prediction times; their compute is for the subset, not the whole split.",
+    );
+    expect(subsetCostText([], 3)).toBe("");
+  });
+
+  it("never includes another metric's subset values", () => {
+    const off = costView(rows, "w", "calibration_error", opts);
+    const on = costView(rows, "w", "calibration_error", { ...opts, includeSubset: true });
+    expect(on).toEqual(off);
+    expect(on.points.map((p) => p.key)).toEqual(["a"]);
   });
 });
