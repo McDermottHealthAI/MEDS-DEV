@@ -18,6 +18,15 @@ export function metricValue(row: ResultRow, weighting: string, metric: string): 
   return row.metrics[weighting]?.[metric];
 }
 
+/**
+ * The value a result brings to comparisons between models (ranks, means, head-to-heads, pairwise, cost,
+ * weaknesses): its `metricValue`, but none for a result on a subset of the held-out split (`row.subset`), whose
+ * metrics are not comparable with whole-split ones. Such a result is still shown, marked, where it is the only one.
+ */
+export function comparableValue(row: ResultRow, weighting: string, metric: string): number | null | undefined {
+  return row.subset ? undefined : metricValue(row, weighting, metric);
+}
+
 /** All weightings, and the metrics seen under each, across `rows`. */
 export function metricCatalog(rows: ResultRow[]): Map<string, string[]> {
   const cat = new Map<string, Set<string>>();
@@ -42,8 +51,14 @@ export function entryKey(row: Pick<ResultRow, "model" | "source">): string {
 export interface Part {
   /** The dataset (task rows) or the task (dataset rows) this value comes from. */
   unit: string;
+  /** Null without a value, and for a result on a subset (see `subsetValue`). */
   value: number | null;
   row: ResultRow;
+  /**
+   * When `row` is on a subset of the held-out split (only when the unit has no whole-split result): its value,
+   * shown marked but left out of the cell's mean, ranks and comparisons (see `comparableValue`).
+   */
+  subsetValue?: number | null;
   /** All results for this model, row and unit, newest first. */
   all: ResultRow[];
 }
@@ -155,7 +170,10 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([unit, rs]) => {
           const all = newestFirst(rs);
-          return { unit, value: metricValue(all[0], weighting, metric) ?? null, row: all[0], all };
+          const value = comparableValue(all[0], weighting, metric) ?? null;
+          return all[0].subset
+            ? { unit, value, row: all[0], all, subsetValue: metricValue(all[0], weighting, metric) ?? null }
+            : { unit, value, row: all[0], all };
         });
       const all = newestFirst(parts.flatMap((p) => p.all));
       const stats = summarize(parts.flatMap((p) => (p.value === null ? [] : [p.value])));
@@ -348,6 +366,11 @@ export interface UnitLine {
   best: Set<string>;
 }
 
+/** Whether any cell of `matrix` holds a subset result's value (`Part.subsetValue`): then the table gets the asterisk's legend. */
+export function matrixHasSubset(matrix: Matrix): boolean {
+  return matrix.entries.some((e) => [...e.cells.values()].some((c) => c.parts.some((p) => p.subsetValue !== undefined)));
+}
+
 /** The units behind a row's cells, sorted, each with every model's value: the row's breakdown. */
 export function unitBreakdown(matrix: Matrix, rowKey: string, hib: boolean): UnitLine[] {
   const lines = new Map<string, UnitLine>();
@@ -410,7 +433,7 @@ export function rankModels(rows: ResultRow[], weighting: string, metric: string,
   for (const [k, units] of byEntry) {
     const vs = new Map<string, number>();
     for (const [u, r] of units) {
-      const v = metricValue(r, weighting, metric);
+      const v = comparableValue(r, weighting, metric);
       if (typeof v === "number") vs.set(u, v);
     }
     if (vs.size) values.set(k, vs);
@@ -420,7 +443,7 @@ export function rankModels(rows: ResultRow[], weighting: string, metric: string,
     const all = [...units.values()];
     const vs = values.get(key);
     const h = h2h.get(key);
-    const valued = all.filter((r) => typeof metricValue(r, weighting, metric) === "number");
+    const valued = all.filter((r) => typeof comparableValue(r, weighting, metric) === "number");
     return {
       key,
       model: all[0].model,

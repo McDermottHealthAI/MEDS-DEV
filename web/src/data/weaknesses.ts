@@ -6,7 +6,8 @@
  * Ranks use point estimates (the newest result per entry and pair). Pairs have different numbers of
  * models, so a rank is also given as a position from 0 (best) to 1 (last), (rank − 1) / (field − 1).
  */
-import { entryKey, higherIsBetter, metricValue } from "./leaderboard";
+import { comparableValue, entryKey, higherIsBetter } from "./leaderboard";
+import { isNewer } from "./recency";
 import type { ResultRow, SourceKind } from "./types";
 
 export interface WeakEntry {
@@ -69,13 +70,13 @@ function newestValued(rows: ResultRow[], weighting: string, metric: string, task
   const out = new Map<string, Map<string, Valued>>();
   for (const r of rows) {
     if (tasks && !tasks.has(r.task)) continue;
-    const v = metricValue(r, weighting, metric);
+    const v = comparableValue(r, weighting, metric);
     if (typeof v !== "number" || !Number.isFinite(v)) continue;
     const k = entryKey(r);
     const byPair = out.get(k) ?? new Map<string, Valued>();
     const u = `${r.dataset}\u0000${r.task}`;
     const prev = byPair.get(u);
-    if (!prev || Date.parse(r.timestamp) > Date.parse(prev.row.timestamp)) byPair.set(u, { row: r, value: v });
+    if (!prev || isNewer(r, prev.row)) byPair.set(u, { row: r, value: v });
     out.set(k, byPair);
   }
   return out;

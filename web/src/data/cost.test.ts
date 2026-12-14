@@ -197,3 +197,25 @@ describe("formatting", () => {
     expect(costTicks(0, 950, "wall", false)).toEqual([0, 200, 400, 600, 800]);
   });
 });
+
+describe("costView with results on a subset of the held-out split", () => {
+  const SUBSET = { selection: "balanced", seed: 0, n_samples: 40, n_positive: 20, of_n_samples: 421, of_n_positive: 40 };
+  const sub = (r: ResultRow) => toRow({ ...(r.raw as object), evaluation_subset: SUBSET }, { id: `${r.id}:subset`, source: r.source, sourceRef: "test" });
+
+  it("leaves them out of the model's numbers, but splits the shared job over them too", () => {
+    const shared = { wall_seconds: 900 };
+    const rows = [
+      row("a", "t1", 0.8, { run: { wall_seconds: 10 }, shared }),
+      sub(row("a", "t2", 0.99, { run: { wall_seconds: 1 }, shared })),
+      sub(row("a", "t3", 0.99, { run: { wall_seconds: 1 }, shared })),
+      // A newer subset result does not replace the older whole-split one.
+      sub(row("a", "t1", 0.1, { run: { wall_seconds: 1 }, shared }, { ts: "2026-01-01T00:00:00Z" })),
+      sub(row("g", "t1", 0.9, { run: { wall_seconds: 1 } })),
+    ];
+    const v = costView(rows, "w", "roc_auc_score", { axis: "wall", basis: "amortized", agg: "median" });
+    expect(v.points.map((p) => p.key)).toEqual(["a"]);
+    // 10 + 900 / 3 results on D.
+    expect(v.points[0]).toMatchObject({ cost: 310, perf: 0.8, used: 1, results: 1 });
+    expect(v.table.map((t) => t.key)).toEqual(["a"]);
+  });
+});

@@ -1,4 +1,6 @@
-import type { ResultRow, SourceKind } from "../data/types";
+import { describeSubset } from "../data/normalize";
+import { SUBSET_LEGEND, SUBSET_MARK, formatValue, subsetMarkTitle } from "../data/subsetMark";
+import type { EvaluationSubset, ResultRow, SourceKind } from "../data/types";
 
 /** Text badges: identity is never carried by color alone. */
 export function SourceBadge({ source }: { source: SourceKind }) {
@@ -40,10 +42,22 @@ export function ProblemBadge({ problems }: { problems: string[] }) {
   );
 }
 
+/** A result evaluated on a subset of the held-out split (`evaluation_subset`): not comparable, not ranked. */
+export function SubsetBadge({ subset }: { subset?: EvaluationSubset }) {
+  if (!subset) return null;
+  const { label, text } = describeSubset(subset);
+  return (
+    <span className="badge subset" title={text}>
+      {label}
+    </span>
+  );
+}
+
 export function RowBadges({ row }: { row: ResultRow }) {
   return (
     <>
       <SourceBadge source={row.source} />
+      <SubsetBadge subset={row.subset} />
       {row.askMeds && <AskMedsBadge />}
       <UnregisteredBadge kinds={row.unregistered} />
       <ProblemBadge problems={row.problems} />
@@ -51,5 +65,27 @@ export function RowBadges({ row }: { row: ResultRow }) {
   );
 }
 
-export const fmt = (v: number | null | undefined, digits = 3) =>
-  v === undefined ? "–" : v === null ? "NaN" : v.toFixed(digits);
+export const fmt = (v: number | null | undefined, digits = 3) => formatValue(v, digits);
+
+/**
+ * A result's metric value as displayed. On a subset result (`subset` given) a present value gets an asterisk,
+ * with the subset's counts in its tooltip and a spoken equivalent; the number itself stays plain text.
+ */
+export function MetricValue({ value, digits = 3, subset }: { value: number | null | undefined; digits?: number; subset?: EvaluationSubset }) {
+  if (!subset || value === undefined) return <>{fmt(value, digits)}</>;
+  return (
+    <>
+      {fmt(value, digits)}
+      <span className="subset-mark" title={subsetMarkTitle(subset)}>
+        <span aria-hidden="true">{SUBSET_MARK}</span>
+        <span className="visually-hidden"> (evaluated on a held-out subset)</span>
+      </span>
+    </>
+  );
+}
+
+/** The footnote for the asterisk, under a table that shows at least one subset value (`show`). */
+export function SubsetLegend({ show }: { show: boolean }) {
+  if (!show) return null;
+  return <p className="muted small subset-legend">{SUBSET_LEGEND}</p>;
+}

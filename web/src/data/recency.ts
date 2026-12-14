@@ -1,7 +1,10 @@
 /**
- * Which of several results for the same (dataset, task, model) is the newest. One rule for every view.
+ * Which of several results for the same (dataset, task, model) is the newest: the one every view shows. One
+ * rule for every view.
  *
- * The timestamp decides. A resubmission of the same run (e.g. to add its `compute` block) keeps the original
+ * A result on the whole held-out split always comes before one on a subset of it (`evaluation_subset`, see
+ * `ResultRow.subset`), whatever their timestamps: a newer subset result never replaces a whole-split one, and
+ * shows only where there is nothing else. Among results of the same kind, the timestamp decides. A resubmission of the same run (e.g. to add its `compute` block) keeps the original
  * timestamp, so ties go to the later submission: the higher issue number, then the higher entry of a batch
  * (`all_results.json` keys `"<issue>"` and `"<issue>/<k>"`). Iteration order cannot be used for this, since
  * JavaScript lists integer-like keys (`"600"`) before others (`"547/0"`). Rows that still tie (local files)
@@ -9,7 +12,7 @@
  */
 import type { ResultRow } from "./types";
 
-type Dated = Pick<ResultRow, "timestamp" | "issue" | "batchEntry">;
+type Dated = Pick<ResultRow, "timestamp" | "issue" | "batchEntry" | "subset">;
 
 const time = (r: Dated) => {
   const t = Date.parse(r.timestamp);
@@ -27,9 +30,15 @@ export function compareRecency(a: Dated, b: Dated): number {
   return (a.batchEntry ?? 0) - (b.batchEntry ?? 0);
 }
 
-/** Whether `next`, met after `prev`, replaces it as the newest (ties go to `next`). */
+/** > 0 when `a` comes before `b` as the result to show: whole-split before subset, then the newer one. */
+export function comparePrecedence(a: Dated, b: Dated): number {
+  const whole = (r: Dated) => (r.subset ? 0 : 1);
+  return whole(a) - whole(b) || compareRecency(a, b);
+}
+
+/** Whether `next`, met after `prev`, replaces it as the newest (ties go to `next`; see `comparePrecedence`). */
 export function isNewer(next: Dated, prev: Dated): boolean {
-  return compareRecency(next, prev) >= 0;
+  return comparePrecedence(next, prev) >= 0;
 }
 
 /** The newest of `rows`, or undefined for none. */
@@ -39,10 +48,10 @@ export function newest<T extends Dated>(rows: readonly T[]): T | undefined {
   return best;
 }
 
-/** `rows`, newest first (a copy). */
+/** `rows`, newest first (a copy; whole-split results before subset ones, see `comparePrecedence`). */
 export function newestFirst<T extends Dated>(rows: readonly T[]): T[] {
   return rows
     .map((r, i) => ({ r, i }))
-    .sort((x, y) => compareRecency(y.r, x.r) || y.i - x.i)
+    .sort((x, y) => comparePrecedence(y.r, x.r) || y.i - x.i)
     .map((x) => x.r);
 }

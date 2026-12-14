@@ -72,3 +72,19 @@ describe("modelResultSummary on equal timestamps", () => {
       expect(modelResultSummary(rows, "m", "w", "roc_auc_score")[0].stats?.mean).toBe(0.8);
   });
 });
+
+describe("modelResultSummary with results on a subset of the held-out split", () => {
+  const SUBSET = { selection: "balanced", seed: 0, n_samples: 40, n_positive: 20, of_n_samples: 421, of_n_positive: 40 };
+  const sub = (r: ResultRow) => toRow({ ...(r.raw as object), evaluation_subset: SUBSET }, { id: `${r.id}:subset`, source: r.source, sourceRef: "test" });
+
+  it("leaves them out of the mean, and keeps an older whole-split result over a newer subset one", () => {
+    const s = modelResultSummary(
+      [row("A", "t1", 0.7), sub(row("A", "t1", 0.1, { ts: "2026-01-01T00:00:00Z" })), sub(row("A", "t2", 0.99))],
+      "m",
+      "w",
+      "roc_auc_score",
+    );
+    expect(s[0].stats).toEqual({ n: 1, mean: 0.7 });
+    expect(s[0].best).toEqual({ task: "t1", value: 0.7 });
+  });
+});

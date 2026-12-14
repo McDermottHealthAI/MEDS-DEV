@@ -120,3 +120,21 @@ describe("modelWeaknesses", () => {
     expect(taskFamily("readmission/30d")).toBe("readmission");
   });
 });
+
+// Synthetic counts, as parsed from MEDS-DEV's `evaluation_subset` block.
+const SUBSET = { selection: "balanced", seed: 0, nSamples: 40, nPositive: 20, ofNSamples: 421, ofNPositive: 40, valid: true };
+
+describe("weaknesses with results on a subset of the held-out split", () => {
+  it("leave them out of the field, and keep an older whole-split result over a newer subset one", () => {
+    const rows = [
+      ...ROWS,
+      // b's only D2 mortality result is on a subset: b does not join that pair's field.
+      row("b", "D2", "mortality/in_icu/first_24h", 0.99, { subset: SUBSET }),
+      // A newer subset result of a's does not replace its whole-split 0.9.
+      row("a", "D2", "mortality/in_icu/first_24h", 0.1, { subset: SUBSET, timestamp: "2026-06-01T00:00:00Z" }),
+    ];
+    const w = modelWeaknesses(rows, W, M, "m")!;
+    expect(w.pairs.find((p) => p.dataset === "D2" && p.task.startsWith("mortality"))).toMatchObject({ rank: 2, field: 2, best: { key: "a", value: 0.9 } });
+    expect(weakEntries([row("g", "D1", "t", 0.9, { subset: SUBSET })], W, M)).toEqual([]);
+  });
+});

@@ -10,7 +10,7 @@
  * uncertainty includes which test patients happen to be in each task. Results without draws keep their
  * point estimate, so the view works, task-level only, when no result has any.
  */
-import { entryKey, higherIsBetter, metricValue } from "./leaderboard";
+import { comparableValue, entryKey, higherIsBetter } from "./leaderboard";
 import { isNewer } from "./recency";
 import type { ResultRow, SourceKind } from "./types";
 
@@ -151,7 +151,7 @@ export function pairwise(
     const draws: (number[] | undefined)[] = new Array(U);
     let first: ResultRow | undefined;
     for (const [u, r] of byUnit) {
-      const v = metricValue(r, weighting, metric);
+      const v = comparableValue(r, weighting, metric);
       if (typeof v !== "number" || !Number.isFinite(v)) continue;
       const k = unitIndex.get(u) as number;
       values[k] = v;

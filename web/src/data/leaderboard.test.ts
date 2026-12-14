@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMatrix, headToHead, rankModels, unitBreakdown, withBaseRanks } from "./leaderboard";
+import { buildMatrix, comparableValue, DATASET_ROWS, headToHead, matrixHasSubset, rankModels, unitBreakdown, withBaseRanks } from "./leaderboard";
 import { toRow } from "./normalize";
 
 const ctx = { id: "t:1", source: "accepted" as const, sourceRef: "test" };
@@ -220,5 +220,81 @@ describe("newest result on equal timestamps", () => {
   it("rankModels counts the later submission", () => {
     expect(rankModels(rows, "w", "roc_auc_score")[0].stats?.mean).toBe(0.8);
     expect(rankModels([...rows].reverse(), "w", "roc_auc_score")[0].stats?.mean).toBe(0.8);
+  });
+});
+
+describe("results on a subset of the held-out split", () => {
+  // Synthetic counts, in the shape of MEDS-DEV's `evaluation_subset` block.
+  const SUBSET = { selection: "balanced", seed: 0, n_samples: 40, n_positive: 20, of_n_samples: 421, of_n_positive: 40 };
+  const subIn = (dataset: string, model: string, task: string, auc: number, timestamp = "2025-12-01T00:00:00Z") => {
+    const r = rowIn(dataset, model, task, auc, timestamp);
+    return toRow({ ...(r.raw as object), evaluation_subset: SUBSET }, { ...ctx, id: `${r.id}:subset` });
+  };
+
+  it("have no comparable value", () => {
+    expect(comparableValue(subIn("D", "g", "t1", 0.9), "w", "roc_auc_score")).toBeUndefined();
+    expect(comparableValue(rowIn("D", "g", "t1", 0.9), "w", "roc_auc_score")).toBe(0.9);
+  });
+
+  it("buildMatrix: a newer subset result does not replace an older whole-split one", () => {
+    const rows = [rowIn("D", "a", "t1", 0.7, "2025-01-01T00:00:00Z"), subIn("D", "a", "t1", 0.95)];
+    const cell = buildMatrix(rows, "w", "roc_auc_score").entries[0].cells.get("t1");
+    expect(cell?.value).toBe(0.7);
+    expect(cell?.parts[0].subsetValue).toBeUndefined();
+    expect(cell?.all.map((r) => Boolean(r.subset))).toEqual([false, true]);
+  });
+
+  it("buildMatrix: shows a subset result where it is the only one, without ranking or averaging it", () => {
+    const rows = [rowIn("D", "a", "t1", 0.7), rowIn("D", "b", "t1", 0.6), subIn("D", "g", "t1", 0.99), rowIn("D", "g", "t2", 0.5)];
+    const m = buildMatrix(rows, "w", "roc_auc_score");
+    const g = m.entries.find((e) => e.key === "g");
+    const cell = g?.cells.get("t1");
+    expect(cell?.value).toBeNull();
+    expect(cell?.rank).toBeUndefined();
+    expect(cell?.best).toBeUndefined();
+    expect(cell?.parts[0]).toMatchObject({ value: null, subsetValue: 0.99 });
+    expect(cell?.row.subset?.nSamples).toBe(40);
+    // The whole-split models keep their ranks; g's only counted value is its t2 result.
+    expect(m.entries.find((e) => e.key === "a")?.cells.get("t1")).toMatchObject({ rank: 1, best: true });
+    expect(g).toMatchObject({ tasksCovered: 1, meanValue: 0.5 });
+    expect(m.range).toEqual([0.5, 0.7]);
+    // The table shows a subset value, so it gets the asterisk's legend; without g's subset result it does not.
+    expect(matrixHasSubset(m)).toBe(true);
+    expect(matrixHasSubset(buildMatrix(rows.filter((r) => !r.subset), "w", "roc_auc_score"))).toBe(false);
+  });
+
+  it("buildMatrix: leaves a subset unit out of a cell's mean and head-to-heads", () => {
+    const rows = [
+      rowIn("D1", "a", "t", 0.6),
+      rowIn("D2", "a", "t", 0.7),
+      rowIn("D1", "g", "t", 0.8),
+      subIn("D2", "g", "t", 0.2),
+    ];
+    const cell = buildMatrix(rows, "w", "roc_auc_score").entries.find((e) => e.key === "g")?.cells.get("t");
+    expect(cell?.value).toBe(0.8);
+    expect(cell?.stats?.n).toBe(1);
+    expect(cell?.h2h).toMatchObject({ unitWins: 1, unitLosses: 0 });
+    expect(cell?.parts.map((p) => p.subsetValue)).toEqual([undefined, 0.2]);
+    const line = unitBreakdown(buildMatrix(rows, "w", "roc_auc_score"), "t", true).find((l) => l.unit === "D2");
+    expect([...(line?.best ?? [])]).toEqual(["a"]);
+    // Pooled by dataset: the same holds.
+    const pooled = buildMatrix(rows, "w", "roc_auc_score", DATASET_ROWS);
+    expect(pooled.entries.find((e) => e.key === "g")?.cells.get("D2")?.value).toBeNull();
+  });
+
+  it("rankModels: counts no subset result, and keeps an older whole-split one over a newer subset one", () => {
+    const rows = [
+      rowIn("D", "a", "t1", 0.7, "2025-01-01T00:00:00Z"),
+      subIn("D", "a", "t1", 0.1),
+      rowIn("D", "b", "t1", 0.6),
+      subIn("D", "g", "t1", 0.99),
+    ];
+    const r = rankModels(rows, "w", "roc_auc_score");
+    expect(r.map((m) => [m.key, m.rank, m.units])).toEqual([
+      ["a", 1, 1],
+      ["b", 2, 1],
+      ["g", undefined, 0],
+    ]);
+    expect(r[0].stats?.mean).toBe(0.7);
   });
 });
