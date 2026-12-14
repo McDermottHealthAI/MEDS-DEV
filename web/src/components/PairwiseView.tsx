@@ -172,8 +172,6 @@ function VerdictCell({ cell, dark, label }: { cell: PairCell; dark: boolean; lab
  * top), each pair ranking the shown models that have a result there.
  */
 function RankCell({ model, name }: { model: PairwiseModel; name: string }) {
-  const M = model.rankCounts.length;
-  const h = HIST_H / M;
   const total = model.rankedUnits;
   const share = model.rankCounts.map((n) => (total ? n / total : 0));
   const top = share.reduce((best, s, r) => (s > share[best] ? r : best), 0);
@@ -190,10 +188,16 @@ function RankCell({ model, name }: { model: PairwiseModel; name: string }) {
       }
     >
       <strong className="pw-cell__name">{name}</strong>
-      <svg viewBox={`0 0 ${HIST_W} ${HIST_H}`} preserveAspectRatio="none" aria-hidden>
-        {share.map((s, r) => (s > 0 ? <rect key={r} className={r === top ? "pw-rank pw-rank--top" : "pw-rank"} x={0} y={r * h + h * 0.1} width={s * HIST_W} height={h * 0.8} /> : null))}
-        <line className="pw-axis" x1={0.5} x2={0.5} y1={0} y2={HIST_H} />
-      </svg>
+      <div className="pw-ranks" aria-hidden>
+        {share.map((s, r) => (
+          <div key={r} className="pw-ranks__row">
+            <span className="pw-ranks__label">{r + 1}</span>
+            <span className="pw-ranks__track">
+              {s > 0 && <span className={r === top ? "pw-ranks__bar pw-ranks__bar--top" : "pw-ranks__bar"} style={{ width: `${s * 100}%` }} />}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
