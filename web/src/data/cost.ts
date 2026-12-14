@@ -183,8 +183,9 @@ export function costView(
     const all = [...byUnit.values()];
     const perDataset = new Map<string, number>();
     for (const r of all) perDataset.set(r.dataset, (perDataset.get(r.dataset) ?? 0) + 1);
-    // A result on a subset of the held-out split costs less and scores on another scale: it still shares the
-    // dataset's job above, but is left out of the model's numbers (see `comparableValue`).
+    // A result on a subset of the held-out split costs only what evaluating that subset took, so its cost is not
+    // comparable with a whole-split run's, whatever the metric (even AUROC, which the other views rank): it still
+    // shares the dataset's job above, but is left out of the model's numbers.
     const shown = all.filter((r) => !r.subset && (!opts.tasks || opts.tasks.has(r.task)));
     if (!shown.length) continue;
 

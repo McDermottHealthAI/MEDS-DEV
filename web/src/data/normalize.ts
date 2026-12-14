@@ -203,12 +203,16 @@ export function parseSubset(block: unknown, problems: string[]): EvaluationSubse
  * and of the result drawer.
  */
 export function describeSubset(s: EvaluationSubset): { label: string; text: string } {
-  const caveat = "Not comparable with whole-test-set results; AUROC only roughly. Left out of rankings and averages.";
+  const caveat =
+    "AUROC does not depend on prevalence, so it is ranked with whole-split results (with more noise); every other " +
+    "metric is not comparable with whole-split results and is left out of rankings and averages.";
   const { selection, seed, nSamples: n, nPositive: pos, ofNSamples: ofN, ofNPositive: ofPos } = s;
   if (!s.valid || [selection, seed, n, pos, ofN, ofPos].some((v) => v === undefined))
     return {
       label: "subset (invalid)",
-      text: `Evaluated on a subset of the held-out split, but its \`evaluation_subset\` block is malformed (see the problems). ${caveat}`,
+      text:
+        "Evaluated on a subset of the held-out split, but its `evaluation_subset` block is malformed (see the problems). " +
+        "Not comparable with whole-split results; left out of rankings and averages.",
     };
   return {
     label: `subset ${n}/${ofN}`,

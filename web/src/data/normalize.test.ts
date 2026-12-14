@@ -169,8 +169,14 @@ describe("describeSubset", () => {
       label: "subset 40/421",
       text:
         "Evaluated on 40 of 421 held-out prediction times (20 of 40 positives), balanced selection, seed 0. " +
-        "Not comparable with whole-test-set results; AUROC only roughly. Left out of rankings and averages.",
+        "AUROC does not depend on prevalence, so it is ranked with whole-split results (with more noise); every other " +
+        "metric is not comparable with whole-split results and is left out of rankings and averages.",
     });
-    expect(describeSubset({ valid: false }).label).toBe("subset (invalid)");
+    expect(describeSubset({ valid: false })).toEqual({
+      label: "subset (invalid)",
+      text:
+        "Evaluated on a subset of the held-out split, but its `evaluation_subset` block is malformed (see the problems). " +
+        "Not comparable with whole-split results; left out of rankings and averages.",
+    });
   });
 });

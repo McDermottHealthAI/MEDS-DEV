@@ -143,7 +143,7 @@ export function ResultDrawer({
               </td>
               {weightings.map((w) => (
                 <td key={w} className="num">
-                  <MetricValue value={row.metrics[w]?.[m]} digits={4} subset={row.subset} />
+                  <MetricValue value={row.metrics[w]?.[m]} digits={4} subset={row.subset} metric={m} />
                 </td>
               ))}
             </tr>

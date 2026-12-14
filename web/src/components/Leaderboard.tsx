@@ -1,8 +1,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import { higherIsBetter, matrixHasSubset, unitBreakdown, type Cell, type Entry, type HeadToHead, type Matrix, type Part } from "../data/leaderboard";
-import { describeSubset } from "../data/normalize";
-import { formatValue } from "../data/subsetMark";
+import { NOT_COUNTED, formatValue, subsetCountText, subsetMarkTitle } from "../data/subsetMark";
 import { categoryLabel } from "../data/overview";
 import { viewHref } from "../queryState";
 import type { Spread } from "../data/spread";
@@ -21,18 +20,42 @@ export type SpreadKind = "sd" | "ci";
 /** Heatmap color: the value on one scale for the whole table, or the position within each row. */
 export type ColorBy = "value" | "rank";
 
-/** Whether every part of a cell is a result on a subset of the held-out split: shown marked, never ranked. */
+/** Whether every part of a cell is a subset result's value that does not count: shown marked, never ranked. */
 const subsetOnly = (c: Cell) => c.value === null && c.parts.every((p) => p.subsetValue !== undefined);
 
-/** A subset result's value (`Part.subsetValue`), in italics with the asterisk: left out of the row's ranks and means. */
-function SubsetValue({ part, digits }: { part: Part; digits: number }) {
+/** The value a part shows: the counted one, or a subset value that does not count (`Part.subsetValue`). */
+const shownValue = (p: Part) => (p.subsetValue !== undefined ? p.subsetValue : p.value);
+
+/**
+ * A part's value; from a subset result (counted, like an AUROC, or not), in italics with the asterisk, whose
+ * tooltip says whether it is ranked.
+ */
+function PartValue({ part, digits, metric }: { part: Part; digits: number; metric: string }) {
   const s = part.row.subset;
+  if (!s) return <>{fmt(shownValue(part), digits)}</>;
   return (
-    <span className="subset-value" title={s && describeSubset(s).text}>
-      <MetricValue value={part.subsetValue} digits={digits} subset={s} />
+    <span className="subset-value">
+      <MetricValue value={shownValue(part)} digits={digits} subset={s} metric={metric} />
     </span>
   );
 }
+
+/** A cell's mean, with the asterisk when some of the values it averages come from subset results. */
+function MeanValue({ cell, digits, metric }: { cell: Cell; digits: number; metric: string }) {
+  const subsets = cell.parts.filter((p) => p.row.subset && p.subsetValue === undefined && p.value !== null);
+  const s = subsets[0]?.row.subset;
+  if (!s) return <>{fmt(cell.value, digits)}</>;
+  const title = `${subsets.length} of the ${cell.parts.length} values behind this mean ${subsets.length === 1 ? "was" : "were"} evaluated on a held-out subset. ${subsetCountText(s, metric)}`;
+  return (
+    <span className="subset-value">
+      <MetricValue value={cell.value} digits={digits} subset={s} metric={metric} title={title} />
+    </span>
+  );
+}
+
+/** What a part's tooltip line adds about a subset result: counted or not. */
+const subsetNote = (p: Part) =>
+  !p.row.subset ? "" : p.subsetValue !== undefined ? "subset, not counted" : "subset, counted: AUROC does not depend on prevalence";
 
 /** Parts listed in a cell's tooltip before "and N more". */
 const TOOLTIP_PARTS = 12;
@@ -306,16 +329,14 @@ export function Leaderboard({
                         >
                           {c.unmatched ? (
                             <span title={`No ${unitNoun} in common with the other models in this row`}>–</span>
+                          ) : single ? (
+                            <PartValue part={c.parts[0]} digits={decimals} metric={metric} />
                           ) : subsetOnly(c) ? (
-                            single ? (
-                              <SubsetValue part={c.parts[0]} digits={decimals} />
-                            ) : (
-                              <span className="subset-value" title="Only results on a subset of the held-out split: not comparable, not ranked">
-                                –<sup>subset</sup>
-                              </span>
-                            )
+                            <span className="subset-value" title={`Only results on a subset of the held-out split. ${NOT_COUNTED}`}>
+                              –<sup>subset</sup>
+                            </span>
                           ) : (
-                            fmtD(c.value)
+                            <MeanValue cell={c} digits={decimals} metric={metric} />
                           )}
                           {c.best && (
                             <span aria-label={`best in this ${byTask ? "task" : "dataset"}${c.h2h ? `, ${h2hText(c.h2h)}` : ""}`}> ★</span>
@@ -349,16 +370,16 @@ export function Leaderboard({
                             <td
                               key={e.key}
                               className={`cell unit-cell${best ? " unit-cell--best" : ""}${left ? " unit-cell--left" : ""}`}
-                              title={`${modelLabel(e.model)} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${formatValue(p.subsetValue ?? p.value, decimals + 1, p.subsetValue !== undefined ? p.row.subset : undefined)}${
+                              title={`${modelLabel(e.model)} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${formatValue(shownValue(p), decimals + 1, p.row.subset)}${
                                 p.all.length > 1 ? ` (newest of ${p.all.length})` : ""
                               }${best ? `; best on this ${unitNoun}` : ""}${left ? "; left out of the row's mean (not shared by every model)" : ""}${
-                                p.subsetValue !== undefined ? "; on a subset of the held-out split, left out of the row's mean and ranks" : ""
+                                p.row.subset ? `; ${subsetNote(p)}` : ""
                               }. Click to open the result.`}
                               onClick={() => onSelect(p.row)}
                               tabIndex={0}
                               onKeyDown={(ev) => ev.key === "Enter" && onSelect(p.row)}
                             >
-                              {p.subsetValue !== undefined ? <SubsetValue part={p} digits={decimals} /> : fmtD(p.value)}
+                              <PartValue part={p} digits={decimals} metric={metric} />
                               {best && <span aria-label={`best on this ${unitNoun}`}> ▲</span>}
                             </td>
                           );
@@ -410,29 +431,21 @@ function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; me
   const single = cell.parts.length === 1;
   const stats = cell.stats;
   const shown = cell.parts.slice(0, TOOLTIP_PARTS);
-  // A single result on a subset of the held-out split (the cell's only result): its value, marked, unranked.
-  const subset = cell.parts[0].subsetValue !== undefined ? cell.parts[0].row.subset : undefined;
+  // A single result on a subset of the held-out split: its value, marked; ranked only when it counts (AUROC).
+  const subset = single ? cell.parts[0].row.subset : undefined;
   return (
     <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="tooltip">
       <div className="tt-title">
         {modelLabel(entry.model)} on {byTask ? rowKey : `${rowKey}, all tasks`}
       </div>
-      {single && subset ? (
-        <>
-          <div>
-            {metricLabel(metric)}: <strong>
-              <MetricValue value={cell.parts[0].subsetValue} digits={digits} subset={subset} />
-            </strong>, on a subset of the held-out split (not ranked)
-          </div>
-          <div className="muted">{describeSubset(subset).text}</div>
-        </>
-      ) : (
-        <div>
-          {single ? metricLabel(metric) : `Mean ${metricLabel(metric)}`}: <strong>{fmt(cell.value, digits)}</strong>
-          {cell.rank !== undefined && `, rank ${cell.rank}${cell.h2h ? " by head-to-heads" : ""}`}
-          {cell.best && " ★"}
-        </div>
-      )}
+      <div>
+        {single ? metricLabel(metric) : `Mean ${metricLabel(metric)}`}:{" "}
+        <strong>{single ? <PartValue part={cell.parts[0]} digits={digits} metric={metric} /> : <MeanValue cell={cell} digits={digits} metric={metric} />}</strong>
+        {cell.rank !== undefined && `, rank ${cell.rank}${cell.h2h ? " by head-to-heads" : ""}`}
+        {cell.best && " ★"}
+        {subset && cell.parts[0].subsetValue !== undefined && ", on a subset of the held-out split (not ranked)"}
+      </div>
+      {subset && <div className="muted">{subsetMarkTitle(subset, metric, shownValue(cell.parts[0]))}</div>}
       {cell.h2h && (
         <div>
           {h2hText(cell.h2h)} in this row; won {cell.h2h.unitWins} of {cell.h2h.unitWins + cell.h2h.unitLosses + cell.h2h.unitTies} comparisons
@@ -461,11 +474,12 @@ function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; me
         <ul className="tt-parts">
           {shown.map((p) => (
             <li key={p.unit}>
-              <span>{byTask ? p.unit : taskLabel(p.unit)}</span> <strong>
-                <MetricValue value={p.subsetValue ?? p.value} digits={digits} subset={p.subsetValue !== undefined ? p.row.subset : undefined} />
+              <span>{byTask ? p.unit : taskLabel(p.unit)}</span>{" "}
+              <strong>
+                <PartValue part={p} digits={digits} metric={metric} />
               </strong>
               {p.all.length > 1 && <span className="muted"> (newest of {p.all.length})</span>}
-              {p.subsetValue !== undefined && <span className="muted"> (subset, not counted)</span>}
+              {p.row.subset && <span className="muted"> ({subsetNote(p)})</span>}
             </li>
           ))}
           {cell.parts.length > shown.length && <li className="muted">and {cell.parts.length - shown.length} more</li>}
