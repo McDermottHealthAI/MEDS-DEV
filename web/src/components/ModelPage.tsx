@@ -10,6 +10,7 @@ import { viewHref } from "../queryState";
 import { fmt } from "./Badges";
 import { Description, Refs, modelPapers, sourceUrl, useEntities } from "./EntityPages";
 import { ReadmeDetails } from "./Markdown";
+import { ModelCompute } from "./ModelCompute";
 import { ModelPill, useModelLabel } from "./ModelPill";
 import { ResultsTable } from "./ResultsTable";
 import { taskLabel } from "./TaskGroups";
@@ -228,6 +229,8 @@ export function ModelPage({
           </div>
         )}
       </section>
+
+      <ModelCompute rows={own} model={model} onOpenTask={onOpenTask} onSelect={onSelect} />
 
       {own.length > 0 && (
         <section className="task-section">

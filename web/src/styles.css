@@ -1072,3 +1072,12 @@ html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .wk-sort span { color: var(--ifm-color-emphasis-500); font-size: 0.75em; }
 .wk-sort--on span { color: var(--ifm-font-color-base); }
 .pw__note { font-size: var(--fs-sm); max-width: 70rem; color: var(--ifm-color-emphasis-800); border-left: 3px solid var(--ifm-color-emphasis-300); padding-left: 0.6rem; }
+
+/* Model page: compute per dataset (ModelCompute.tsx) */
+.mc-table th.mc-group { text-align: center; border-bottom: 1px solid var(--ifm-color-emphasis-300); }
+.mc-row { cursor: pointer; }
+.mc-row:hover td { background: var(--ifm-color-emphasis-100); }
+.mc-caret { display: inline-block; width: 0.8em; color: var(--ifm-color-emphasis-600); }
+.mc-detail > td { padding: 0.25rem 0 0.75rem 1.4rem; background: var(--ifm-color-emphasis-100); }
+.mc-tasks { width: 100%; font-size: var(--fs-sm); }
+.mc-tasks td, .mc-tasks th { padding: 0.2rem 0.6rem; }
