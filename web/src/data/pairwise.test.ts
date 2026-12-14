@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bootstrapDraws, boxStats, histogram, pairwise, rng, verdictColor, VERDICT_COLORS } from "./pairwise";
+import { bootstrapDraws, boxStats, histogram, medianRank, pairwise, rng, verdictColor, VERDICT_COLORS } from "./pairwise";
 import type { ResultRow } from "./types";
 
 const W = "subjects_equally_weighted";
@@ -182,5 +182,16 @@ describe("pairwise with results on a subset of the held-out split", () => {
     const p = pairwise(ap, W, "average_precision_score", { order: ["a", "b", "g"], draws: 10 });
     expect(p.models.map((m) => m.key)).toEqual(["a", "b"]);
     expect(p.cells[0][1]!.observed).toBeCloseTo(0.1);
+  });
+});
+
+describe("medianRank", () => {
+  it("follows the bulk of a split record, not the most frequent rank", () => {
+    // MOTOR-like: first on 25%, then spread over 2nd–6th.
+    expect(medianRank([25, 10, 17, 21, 16, 10])).toBe(3);
+    expect(medianRank([0, 5, 5])).toBe(2);
+    expect(medianRank([1, 1])).toBe(1);
+    expect(medianRank([0, 0, 0])).toBeUndefined();
+    expect(medianRank([])).toBeUndefined();
   });
 });
