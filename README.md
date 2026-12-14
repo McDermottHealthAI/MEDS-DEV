@@ -283,21 +283,21 @@ sizes.
 - **URL parameters.** These point the page at other data. The view state (dataset, metric, weighting, sources)
     is also kept in the URL, so a link reproduces exactly what you see.
 
-| Parameter            | Effect                                                                     |
-| -------------------- | -------------------------------------------------------------------------- |
+| Parameter            | Effect                                                                            |
+| -------------------- | --------------------------------------------------------------------------------- |
 | `?data=fixtures`     | offline sample data from `web/src/fixtures/` (opt-in pending/local are synthetic) |
-| `?ref=<branch>`      | read results and entities from another MEDS-DEV branch than `_web`         |
-| `?repo=<owner/name>` | read from a fork of MEDS-DEV                                               |
-| `?docs=<url>`        | load `docs.json` from any URL (e.g. one generated locally; needs CORS)     |
-| `?api=<url>`         | load `api.json` from any URL                                               |
-| `?results=<url>`     | load `all_results.json` from any URL                                       |
-| `?issues=<url>`      | load the pending-issue list from any URL (with `?pending=1`)              |
-| `?stats=<url>`       | load another MEDS-website stats snapshot (`?statslive=0`: no ETL refresh)  |
-| `?locations=<url>`   | load another `dataset_locations.yaml` (where the datasets come from)       |
-| `?view=leaderboard`  | open the Leaderboard page (`?view=papers`: Benchmarks & papers)            |
-| `?pending=1`         | enable pending submissions (off by default; `?pending=0` skips the API)    |
-| `?lit=0`             | no title lookups for cited papers (DataCite, Crossref, NCBI, Europe PMC)   |
-| `?debug=1`           | open the debug panel on load                                               |
+| `?ref=<branch>`      | read results and entities from another MEDS-DEV branch than `_web`                |
+| `?repo=<owner/name>` | read from a fork of MEDS-DEV                                                      |
+| `?docs=<url>`        | load `docs.json` from any URL (e.g. one generated locally; needs CORS)            |
+| `?api=<url>`         | load `api.json` from any URL                                                      |
+| `?results=<url>`     | load `all_results.json` from any URL                                              |
+| `?issues=<url>`      | load the pending-issue list from any URL (with `?pending=1`)                      |
+| `?stats=<url>`       | load another MEDS-website stats snapshot (`?statslive=0`: no ETL refresh)         |
+| `?locations=<url>`   | load another `dataset_locations.yaml` (where the datasets come from)              |
+| `?view=leaderboard`  | open the Leaderboard page (`?view=papers`: Benchmarks & papers)                   |
+| `?pending=1`         | enable pending submissions (off by default; `?pending=0` skips the API)           |
+| `?lit=0`             | no title lookups for cited papers (DataCite, Crossref, NCBI, Europe PMC)          |
+| `?debug=1`           | open the debug panel on load                                                      |
 
 - **Preview an Ask-MEDS result before submitting it.** Put the result JSON shown by Ask-MEDS into
     `web/local-results/` while `npm run dev` runs; the page reloads when a file is saved there. On the deployed
