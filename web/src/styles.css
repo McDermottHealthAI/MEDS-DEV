@@ -178,6 +178,9 @@ html[data-theme="dark"] .subset-mark { color: #ffc999; }
 .badge.unregistered, .badge--unregistered, .badge.demo, .badge--demo, .badge--policy { background: var(--ifm-color-emphasis-200); color: var(--ifm-color-emphasis-800); }
 .badge--policy { font-weight: 500; }
 .badge.problem { background: #fde2e2; color: #8a1c1c; }
+.badge.status-unsupported, .badge.status-unconverged { background: var(--ifm-color-emphasis-200); color: var(--ifm-color-emphasis-800); }
+.badge.status-failed { background: #fde2e2; color: #8a1c1c; }
+.no-metrics { font-style: italic; cursor: help; }
 .badge.cov-equivalent { background: #dff3e4; color: #14532d; margin-left: 0; }
 .badge.cov-related { background: #fff1c2; color: #6b4a00; margin-left: 0; }
 .badge.cov-in_development { background: #e8e3fb; color: #3d2a8a; margin-left: 0; }
@@ -225,6 +228,7 @@ html[data-theme="dark"] .subset-mark { color: #ffc999; }
 .heatmap .cell.empty, .heatmap .cell.null { background: var(--surface-alt); color: var(--muted); cursor: default; font-weight: 400; }
 .heatmap .cell.null { cursor: pointer; }
 .heatmap .subset-value { font-style: italic; }
+.heatmap .cell.null .no-metrics { color: var(--ifm-color-emphasis-600); }
 /* On a coloured cell (a counted subset AUROC) the asterisk takes the cell's ink. */
 .heatmap .cell:not(.null) .subset-mark { color: inherit; }
 .heatmap .subset-value sup { margin-left: 0.15rem; font-style: normal; font-weight: 600; color: #7a3a00; }

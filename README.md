@@ -106,6 +106,15 @@ current release.
     ([`web/src/data/leaderboard.ts`](web/src/data/leaderboard.ts)). The cost view leaves subset results out by default, since a subset's compute is not a whole-split run's (an
     opt-in checkbox adds subset AUROCs, marked). A malformed block is flagged as a problem; such a
     result still counts as a subset one, and none of its metrics count.
+- **Runs without metrics** (a `status` block with `unsupported` or `failed`: the model does not support the task,
+    or the run broke) show *n/a* or *failed* in place of a value, with the reason in the tooltip and a footnote
+    under the table, and get an `unsupported` or `failed` badge (`converged: false` gets a `not converged` one).
+    For AUROC they count at chance level (0.5) in rankings, means, head-to-heads, pairwise comparisons, weakness
+    ranks, model pages and the cost view, rather than being left out: a model that cannot do a task is no better
+    than guessing there, and leaving the task out would let a model gain from the tasks it skips. Other metrics have
+    no chance level that does not depend on the data (average precision is the prevalence, F1 and accuracy depend
+    on a threshold), so there such runs do not count. The rule lives in `comparableValue`
+    ([`web/src/data/leaderboard.ts`](web/src/data/leaderboard.ts)).
 - **Newest result:** of several results for the same dataset, task and model, every view uses the newest by
     `timestamp`, except that a whole-split result always comes before a subset one, whatever their timestamps; on a
     tie (a resubmission of the same run, e.g. to add its `compute` block) the later submission wins:

@@ -1,6 +1,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
-import { higherIsBetter, matrixHasSubset, unitBreakdown, type Cell, type Entry, type HeadToHead, type Matrix, type Part } from "../data/leaderboard";
+import { higherIsBetter, matrixHasNoMetrics, matrixHasSubset, unitBreakdown, type Cell, type Entry, type HeadToHead, type Matrix, type Part } from "../data/leaderboard";
+import { NO_METRICS_LABEL, noMetricsLegend, noMetricsTitle } from "../data/noMetrics";
 import { NOT_COUNTED, formatValue, subsetCountText, subsetMarkTitle } from "../data/subsetMark";
 import { categoryLabel } from "../data/overview";
 import { viewHref } from "../queryState";
@@ -31,6 +32,12 @@ const shownValue = (p: Part) => (p.subsetValue !== undefined ? p.subsetValue : p
  * tooltip says whether it is ranked.
  */
 function PartValue({ part, digits, metric }: { part: Part; digits: number; metric: string }) {
+  if (part.noMetrics)
+    return (
+      <span className="no-metrics" title={noMetricsTitle(part.noMetrics, metric)}>
+        {NO_METRICS_LABEL[part.noMetrics]}
+      </span>
+    );
   const s = part.row.subset;
   if (!s) return <>{fmt(shownValue(part), digits)}</>;
   return (
@@ -44,6 +51,13 @@ function PartValue({ part, digits, metric }: { part: Part; digits: number; metri
 function MeanValue({ cell, digits, metric }: { cell: Cell; digits: number; metric: string }) {
   const subsets = cell.parts.filter((p) => p.row.subset && p.subsetValue === undefined && p.value !== null);
   const s = subsets[0]?.row.subset;
+  const chance = cell.parts.filter((p) => p.noMetrics && p.value !== null).length;
+  if (!s && chance)
+    return (
+      <span title={`${chance} of the ${cell.parts.length} values behind this mean ${chance === 1 ? "is a run" : "are runs"} without metrics (unsupported or failed), counted at chance level.`}>
+        {fmt(cell.value, digits)}
+      </span>
+    );
   if (!s) return <>{fmt(cell.value, digits)}</>;
   const title = `${subsets.length} of the ${cell.parts.length} values behind this mean ${subsets.length === 1 ? "was" : "were"} evaluated on a held-out subset. ${subsetCountText(s, metric)}`;
   return (
@@ -52,6 +66,12 @@ function MeanValue({ cell, digits, metric }: { cell: Cell; digits: number; metri
     </span>
   );
 }
+
+/** A part's value as text, for a tooltip: the word for a run without metrics, else the number. */
+const partText = (p: Part, digits: number) => (p.noMetrics ? NO_METRICS_LABEL[p.noMetrics] : formatValue(shownValue(p), digits, p.row.subset));
+
+/** What a part's tooltip line adds about a run without metrics: why, and how it counts. */
+const noMetricsNote = (p: Part) => (!p.noMetrics ? "" : p.value !== null ? `${p.noMetrics}, counted at chance level` : `${p.noMetrics}, not counted`);
 
 /** What a part's tooltip line adds about a subset result: counted or not. */
 const subsetNote = (p: Part) =>
@@ -370,7 +390,7 @@ export function Leaderboard({
                             <td
                               key={e.key}
                               className={`cell unit-cell${best ? " unit-cell--best" : ""}${left ? " unit-cell--left" : ""}`}
-                              title={`${modelLabel(e.model)} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${formatValue(shownValue(p), decimals + 1, p.row.subset)}${
+                              title={`${modelLabel(e.model)} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${partText(p, decimals + 1)}${p.noMetrics ? ` (${noMetricsNote(p)})` : ""}${
                                 p.all.length > 1 ? ` (newest of ${p.all.length})` : ""
                               }${best ? `; best on this ${unitNoun}` : ""}${left ? "; left out of the row's mean (not shared by every model)" : ""}${
                                 p.row.subset ? `; ${subsetNote(p)}` : ""
@@ -420,6 +440,7 @@ export function Leaderboard({
         </table>
       </TableFlow>
       <SubsetLegend show={matrixHasSubset(matrix)} />
+      {matrixHasNoMetrics(matrix) && <p className="muted small no-metrics-legend">{noMetricsLegend(metric)}</p>}
       {hover && <CellTooltip hover={hover} metric={metric} byTask={byTask} over={over} digits={decimals + 1} />}
     </section>
   );
@@ -446,6 +467,7 @@ function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; me
         {subset && cell.parts[0].subsetValue !== undefined && ", on a subset of the held-out split (not ranked)"}
       </div>
       {subset && <div className="muted">{subsetMarkTitle(subset, metric, shownValue(cell.parts[0]))}</div>}
+      {single && cell.parts[0].noMetrics && <div className="muted">{noMetricsTitle(cell.parts[0].noMetrics, metric)}</div>}
       {cell.h2h && (
         <div>
           {h2hText(cell.h2h)} in this row; won {cell.h2h.unitWins} of {cell.h2h.unitWins + cell.h2h.unitLosses + cell.h2h.unitTies} comparisons
@@ -480,6 +502,7 @@ function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; me
               </strong>
               {p.all.length > 1 && <span className="muted"> (newest of {p.all.length})</span>}
               {p.row.subset && <span className="muted"> ({subsetNote(p)})</span>}
+              {p.noMetrics && <span className="muted"> ({noMetricsNote(p)})</span>}
             </li>
           ))}
           {cell.parts.length > shown.length && <li className="muted">and {cell.parts.length - shown.length} more</li>}

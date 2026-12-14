@@ -33,12 +33,30 @@ export function countsInComparisons(row: Pick<ResultRow, "subset">, metric: stri
   return !row.subset || (row.subset.valid && isAuroc(metric));
 }
 
+/** Why a result has no metrics: its `status` says the model does not support the task, or the run failed. */
+export type NoMetricsReason = "unsupported" | "failed";
+
+export function noMetricsReason(row: Pick<ResultRow, "status">): NoMetricsReason | undefined {
+  if (row.status?.unsupported) return "unsupported";
+  if (row.status?.failed) return "failed";
+  return undefined;
+}
+
+/** Chance level for AUROC, whatever the prevalence: what a model without a prediction scores. */
+export const CHANCE_AUROC = 0.5;
+
 /**
  * The value a result brings to comparisons between models (colours, ranks, means, head-to-heads, pairwise,
- * weaknesses, the model page's means): its `metricValue`, or none when it does not count (see
- * `countsInComparisons`). Such a value is still shown, marked, where it is the only one.
+ * weaknesses, the model page's means, performance vs cost): its `metricValue`, or none when it does not count
+ * (see `countsInComparisons`). Such a value is still shown, marked, where it is the only one.
+ *
+ * A run without metrics (`noMetricsReason`) counts at chance level for AUROC (`CHANCE_AUROC`): a model that
+ * cannot do a task, or whose run failed, is no better than guessing there, and leaving the task out would let a
+ * model gain from the tasks it skips. Other metrics have no chance level that does not depend on the data
+ * (average precision is the prevalence, F1 and accuracy depend on a threshold), so there such a run does not count.
  */
 export function comparableValue(row: ResultRow, weighting: string, metric: string): number | null | undefined {
+  if (noMetricsReason(row)) return isAuroc(metric) ? CHANCE_AUROC : undefined;
   return countsInComparisons(row, metric) ? metricValue(row, weighting, metric) : undefined;
 }
 
@@ -77,6 +95,8 @@ export interface Part {
   subsetValue?: number | null;
   /** All results for this model, row and unit, newest first. */
   all: ResultRow[];
+  /** When `row` has no metrics (unsupported or failed): why. `value` is then chance level for AUROC, else null. */
+  noMetrics?: NoMetricsReason;
 }
 
 export interface Cell {
@@ -187,6 +207,8 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
         .map(([unit, rs]) => {
           const all = newestFirst(rs);
           const value = comparableValue(all[0], weighting, metric) ?? null;
+          const reason = noMetricsReason(all[0]);
+          if (reason) return { unit, value, row: all[0], all, noMetrics: reason };
           return !countsInComparisons(all[0], metric)
             ? { unit, value, row: all[0], all, subsetValue: metricValue(all[0], weighting, metric) ?? null }
             : { unit, value, row: all[0], all };
@@ -385,6 +407,11 @@ export interface UnitLine {
 /** Whether any cell of `matrix` shows a subset result's value (counted or not): then the table gets the asterisk's legend. */
 export function matrixHasSubset(matrix: Matrix): boolean {
   return matrix.entries.some((e) => [...e.cells.values()].some((c) => c.parts.some((p) => p.row.subset !== undefined)));
+}
+
+/** Whether any cell of `matrix` holds a run without metrics: then the table explains how it counts. */
+export function matrixHasNoMetrics(matrix: Matrix): boolean {
+  return matrix.entries.some((e) => [...e.cells.values()].some((c) => c.parts.some((p) => p.noMetrics !== undefined)));
 }
 
 /** The units behind a row's cells, sorted, each with every model's value: the row's breakdown. */
