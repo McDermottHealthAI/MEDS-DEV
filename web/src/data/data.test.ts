@@ -6,7 +6,7 @@ import { extractJsonBlock, isAskMeds, parseLenientJson, toRow } from "./normaliz
 import { loadAll, rowsFromAllResults, rowsFromIssues, rowsFromLocalFiles, withApiCache, withTimeout } from "./sources";
 import type { ResultRow } from "./types";
 
-const cfg = resolveConfig("");
+const cfg = resolveConfig("?pending=1");
 const ctx = { id: "t:1", source: "local" as const, sourceRef: "test" };
 const blob = (over: Record<string, unknown> = {}) => ({
   dataset: "MIMIC-IV",
@@ -293,6 +293,25 @@ describe("buildMatrix", () => {
 });
 
 describe("loadAll with fixtures", () => {
+  it.each(["", "?pending=0"])("skips pending requests and rows when disabled (%s)", async (search) => {
+    const config = resolveConfig(search);
+    const fx = fixtureFetcher(config);
+    const requested: string[] = [];
+    const res = await loadAll(config, {
+      fetcher: (url) => {
+        requested.push(url);
+        return fx(url);
+      },
+      dropped: [],
+      devServer: true,
+    });
+    expect(requested).not.toContain(config.pendingUrl);
+    expect(res.rows.some((r) => r.source === "pending")).toBe(false);
+    expect(res.rows.filter((r) => r.source === "accepted")).toHaveLength(10);
+    expect(res.rows.filter((r) => r.source === "local")).toHaveLength(1);
+    expect(res.statuses.find((s) => s.key === "pending")?.state).toBe("skipped");
+  });
+
   it("combines all sources, flags unregistered names, and reports per-source status", async () => {
     const res = await loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: true });
     const bySource = (s: string) => res.rows.filter((r) => r.source === s).length;
@@ -325,6 +344,12 @@ describe("loadAll with fixtures", () => {
 });
 
 describe("resolveConfig", () => {
+  it("makes pending submissions opt-in", () => {
+    expect(resolveConfig("").pending).toBe(false);
+    expect(resolveConfig("?pending=0").pending).toBe(false);
+    expect(resolveConfig("?pending=1").pending).toBe(true);
+  });
+
   it("lets the query string override sources", () => {
     const c = resolveConfig("?ref=dev&pending=0&debug=1&data=fixtures");
     expect(c.resultsUrl).toBe("https://raw.githubusercontent.com/Medical-Event-Data-Standard/MEDS-DEV/dev/results/all_results.json");

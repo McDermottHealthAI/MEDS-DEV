@@ -57,7 +57,7 @@ Ask-MEDS "Submit to the MEDS-DEV leaderboard"     anyone else
         ▼                                             ▼
   MEDS-DEV issue, label `result-submission`, title "[Result Submission] …", ```json``` block
         │                                             │
-        │  upload_benchmark_result.yaml               └──► shown here as PENDING while the issue is open
+        │  upload_benchmark_result.yaml               └──► shown as PENDING if enabled, while open
         ▼                                                  (GitHub REST API, read in the browser)
   _results/<issue>/result.json  ──aggregate──►  _web/results/all_results.json
                                                        │
@@ -275,7 +275,8 @@ sizes.
     current matrix and `reload()`. The pure helpers are under `__MEDS_DEV__.normalize` and
     `__MEDS_DEV__.leaderboard`. Source maps ship with the build.
 
-- **GitHub API rate limit.** Pending submissions come from the unauthenticated GitHub API (60 requests/hour
+- **GitHub API rate limit.** Pending submissions are off by default; `?pending=1` enables their selector and
+    fetches them from the unauthenticated GitHub API (60 requests/hour
     per IP). Responses are cached for 5 minutes in sessionStorage; the debug panel then says *cached*. *Reload data*
     refetches. A rate-limit error names the time it resets.
 
@@ -284,17 +285,17 @@ sizes.
 
 | Parameter            | Effect                                                                     |
 | -------------------- | -------------------------------------------------------------------------- |
-| `?data=fixtures`     | offline sample data from `web/src/fixtures/` (pending/local are synthetic) |
+| `?data=fixtures`     | offline sample data from `web/src/fixtures/` (opt-in pending/local are synthetic) |
 | `?ref=<branch>`      | read results and entities from another MEDS-DEV branch than `_web`         |
 | `?repo=<owner/name>` | read from a fork of MEDS-DEV                                               |
 | `?docs=<url>`        | load `docs.json` from any URL (e.g. one generated locally; needs CORS)     |
 | `?api=<url>`         | load `api.json` from any URL                                               |
 | `?results=<url>`     | load `all_results.json` from any URL                                       |
-| `?issues=<url>`      | load the pending-issue list from any URL                                   |
+| `?issues=<url>`      | load the pending-issue list from any URL (with `?pending=1`)              |
 | `?stats=<url>`       | load another MEDS-website stats snapshot (`?statslive=0`: no ETL refresh)  |
 | `?locations=<url>`   | load another `dataset_locations.yaml` (where the datasets come from)       |
 | `?view=leaderboard`  | open the Leaderboard page (`?view=papers`: Benchmarks & papers)            |
-| `?pending=0`         | skip the GitHub API (unauthenticated limit: 60 requests/hour per IP)       |
+| `?pending=1`         | enable pending submissions (off by default; `?pending=0` skips the API)    |
 | `?lit=0`             | no title lookups for cited papers (DataCite, Crossref, NCBI, Europe PMC)   |
 | `?debug=1`           | open the debug panel on load                                               |
 

@@ -5,7 +5,7 @@ import { MODEL_SLOTS, MODEL_SLOTS_DARK, OTHER_MODEL_COLOR, buildOverview, catego
 import { loadAll } from "./sources";
 
 const load = async () => {
-  const cfg = resolveConfig("");
+  const cfg = resolveConfig("?pending=1");
   return loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: true });
 };
 

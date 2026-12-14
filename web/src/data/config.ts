@@ -1,7 +1,7 @@
 /**
  * Where the data comes from. Every URL can be overridden from the page's query string, which is the
  * main debugging lever: e.g. `?ref=my-branch`, `?results=http://localhost:8000/all_results.json`,
- * `?data=fixtures` (offline), `?pending=0` (skip the GitHub API), `?debug=1` (open the debug panel),
+ * `?data=fixtures` (offline), `?pending=1` (opt in to the GitHub Issues API), `?debug=1` (open the debug panel),
  * `?stats=<url>` (another dataset-stats snapshot), `?statslive=0` (only the snapshot, no per-file refresh), `?lit=0` (no paper metadata lookups),
  * `?locations=<url>` (another dataset_locations.yaml, e.g. a MEDS website branch's),
  * `?docs=<url>` and `?api=<url>` (another docs.json or api.json, e.g. one generated locally).
@@ -85,7 +85,7 @@ export function resolveConfig(search: string, baseUrl = "/"): DataConfig {
     statsLive: q.get("data") !== "fixtures" && flag("statslive", true),
     literatureLive: q.get("data") !== "fixtures" && flag("lit", true),
     fixtures: q.get("data") === "fixtures",
-    pending: flag("pending", true),
+    pending: flag("pending", false),
     debug: flag("debug", false),
   };
 }

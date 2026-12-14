@@ -317,7 +317,7 @@ export async function loadAll(cfg: DataConfig, opts: LoadOptions): Promise<LoadR
   const pending = rowsFromIssues(issues ?? [], acceptedIssues);
   if (!cfg.pending) {
     sPending.state = "skipped";
-    sPending.note = "disabled with ?pending=0";
+    sPending.note = "disabled by default; enable with ?pending=1";
   }
   sPending.count = pending.rows.length;
   if (pending.rejected.length) sPending.note = `${pending.rejected.length} issue(s) not readable; see debug panel`;

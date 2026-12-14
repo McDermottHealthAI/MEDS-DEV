@@ -8,8 +8,8 @@ const PARAMS: [string, string][] = [
   ["?ref=<branch>", "read results/entities from another branch than _web"],
   ["?repo=<owner/name>", "read from a fork of MEDS-DEV"],
   ["?results=<url>", "load all_results.json from any URL (e.g. a local http.server)"],
-  ["?issues=<url>", "load the pending-issue list from any URL"],
-  ["?pending=0", "skip the GitHub API (rate limit: 60 requests/hour)"],
+  ["?issues=<url>", "load the pending-issue list from any URL (with ?pending=1)"],
+  ["?pending=1", "enable pending submissions (off by default; rate limit: 60 requests/hour)"],
   ["?debug=1", "open this panel on load (or press d)"],
 ];
 
