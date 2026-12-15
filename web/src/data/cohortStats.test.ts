@@ -6,6 +6,7 @@ import {
   cohortCheckFor,
   cohortFileUrl,
   compareCohortBlock,
+  datasetCohorts,
   hostedCohorts,
   parseCohortBlock,
   parseCohortStats,
@@ -173,6 +174,14 @@ describe("cohortCheckFor", () => {
     expect(cohortCheckFor({ cohort_stats: other }, "eICU", hosted).kind).toBe("no-hosted");
     expect(cohortCheckFor({ cohort_stats: eicuBlock() }, "eICU-demo", hosted).kind).toBe("no-hosted");
   });
+  it("finds a demo build's file under the demo's name, where MEDS-DEV files it", () => {
+    const demo = hostedCohorts(
+      { t: { data: { cohort_stats: [{ dataset: "eICU-demo", dataset_version: "2.0.1:0.4.0", path: "p", status: "fresh" }] } } },
+      "t",
+    );
+    expect(cohortCheckFor({ cohort_stats: eicuBlock() }, "eICU-demo", demo).kind).toBe("hosted");
+    expect(cohortCheckFor({ cohort_stats: eicuBlock() }, "eICU", demo).kind).toBe("no-hosted");
+  });
   it("tells a result without a block from a malformed one", () => {
     expect(cohortCheckFor({}, "eICU", hosted)).toEqual({ kind: "no-block" });
     expect(cohortCheckFor({ cohort_stats: 3 }, "eICU", hosted).kind).toBe("invalid");
@@ -187,10 +196,28 @@ describe("fixtures", () => {
     const cfg = resolveConfig("?data=fixtures");
     const fetch = fixtureFetcher(cfg);
     const hosted = [...allHostedCohorts(tasks).values()].flat();
-    expect(hosted.map((h) => h.dataset).sort()).toEqual(["MIMIC-IV", "eICU"]);
+    expect(hosted.map((h) => h.dataset).sort()).toEqual(["MIMIC-IV-demo", "eICU-demo"]);
     for (const h of hosted) {
       const stats = parseCohortStats(await fetch(cohortFileUrl(cfg.repo, h.path), () => {}));
-      expect([stats.dataset, stats.datasetVersion]).toEqual([h.dataset, h.datasetVersion]);
+      // A demo build records the full dataset's name, so MEDS-DEV files it under the demo's name (`MIMIC-IV-demo`).
+      expect([`${stats.dataset}-demo`, stats.datasetVersion]).toEqual([h.dataset, h.datasetVersion]);
     }
+  });
+});
+
+describe("datasetCohorts", () => {
+  const entry = (dataset: string, version: string) => ({ dataset, dataset_version: version, path: `cohort_stats/${dataset}/${version}/x.json`, status: "fresh" });
+  const manifest = {
+    "b/task": { data: { cohort_stats: [entry("eICU", "2.0:0.4.0"), entry("eICU-demo", "2.0.1:0.4.0"), entry("MIMIC-IV", "3.1:0.4.0")] } },
+    "a/task": { data: { cohort_stats: [entry("eICU-demo", "2.0.1:0.4.0")] } },
+  };
+  it("lists a dataset's cohorts and its demo build's, by task, the full dataset's first", () => {
+    expect(datasetCohorts(manifest, "eICU").map(({ task, h, demo }) => [task, h.dataset, demo])).toEqual([
+      ["a/task", "eICU-demo", true],
+      ["b/task", "eICU", false],
+      ["b/task", "eICU-demo", true],
+    ]);
+    expect(datasetCohorts(manifest, "MIMIC-IV").map(({ h }) => h.dataset)).toEqual(["MIMIC-IV"]);
+    expect(datasetCohorts(manifest, "INSPECT")).toEqual([]);
   });
 });

@@ -20,8 +20,8 @@ describe("buildOverview", () => {
     expect(o.tasks.find((t) => t.name === "readmission/general_hospital/30d")).toMatchObject({ registered: false, results: 3 });
     // MIMIC-IV has every accepted fixture result, so it leads the columns.
     expect(o.datasets[0]).toMatchObject({ name: "MIMIC-IV", results: 10 });
-    // Two pending results are on MIMIC-IV and eICU; the other two and the local one are on MIMIC-IV-demo, so not counted.
-    expect(o.totals).toMatchObject({ accepted: 10, pending: 2, local: 0 });
+    // One pending result is on MIMIC-IV; the other three (on MIMIC-IV-demo and eICU-demo) and the local one are on demos, so not counted.
+    expect(o.totals).toMatchObject({ accepted: 10, pending: 1, local: 0 });
   });
 
   it("knows per task and dataset whether the task is supported, and which models have results", async () => {
@@ -51,11 +51,11 @@ describe("buildOverview", () => {
   it("counts submitted results as accepted plus pending, without local files or demo datasets", async () => {
     const { registry, rows } = await load();
     const count = (source: string, demo: boolean) => rows.filter((r) => r.source === source && r.isDemo === demo).length;
-    // The fixtures hold pending and local results on MIMIC-IV-demo; add an accepted one too.
-    expect([count("pending", true), count("local", true)]).toEqual([2, 1]);
+    // The fixtures hold pending results on MIMIC-IV-demo and eICU-demo and a local one on MIMIC-IV-demo; add an accepted one too.
+    expect([count("pending", true), count("local", true)]).toEqual([3, 1]);
     const acceptedDemo = { ...rows.find((r) => r.source === "accepted")!, id: "accepted:demo", dataset: "MIMIC-IV-demo", isDemo: true };
     const o = buildOverview(registry, [...rows, acceptedDemo]);
-    expect(o.totals).toMatchObject({ accepted: 10, pending: 2, local: 0, submitted: 12 });
+    expect(o.totals).toMatchObject({ accepted: 10, pending: 1, local: 0, submitted: 11 });
   });
 });
 

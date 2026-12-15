@@ -204,9 +204,11 @@ export function rowsFromLocalFiles(files: LocalFile[]): { rows: ResultRow[]; rej
 export function registryFrom(datasets: unknown, tasks: unknown, models: unknown): Registry {
   const leaves = (m: unknown) =>
     new Set(Object.entries(asRecord(m)).filter(([, v]) => "entity" in asRecord(asRecord(v).data)).map(([k]) => k));
+  const hasDemo = (v: unknown) => "build_demo" in asRecord(asRecord(asRecord(asRecord(v).data).entity).commands);
   return {
     loaded: true,
     datasets: leaves(datasets),
+    demoDatasets: new Set(Object.entries(asRecord(datasets)).filter(([, v]) => hasDemo(v)).map(([k]) => `${k}-demo`)),
     tasks: leaves(tasks),
     models: leaves(models),
     raw: { datasets, tasks, models },

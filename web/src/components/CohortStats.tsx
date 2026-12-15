@@ -6,6 +6,7 @@ import {
   compareCohortBlock,
   fmtCount,
   fmtPrevalence,
+  datasetCohorts,
   hostedCohorts,
   parseCohortStats,
   type CohortCell,
@@ -455,18 +456,15 @@ export function TaskCohorts({
 
 /** The dataset page's list of the task cohorts MEDS-DEV hosts for it, from the tasks manifest alone. */
 export function DatasetCohorts({ dataset, registry, onOpenTask }: { dataset: string; registry: Registry; onOpenTask: (task: string) => void }) {
-  const entries = useMemo(() => {
-    const manifest = registry.raw?.tasks;
-    if (!manifest || typeof manifest !== "object") return [];
-    return Object.keys(manifest)
-      .flatMap((task) => hostedCohorts(manifest, task).filter((h) => h.dataset === dataset).map((h) => ({ task, h })))
-      .sort((a, b) => a.task.localeCompare(b.task) || a.h.datasetVersion.localeCompare(b.h.datasetVersion));
-  }, [registry, dataset]);
+  const entries = useMemo(() => datasetCohorts(registry.raw?.tasks, dataset), [registry, dataset]);
   if (!entries.length) return null;
   return (
     <section className="task-section">
       <h2>Task cohorts</h2>
-      <p className="muted small">The cohort each task extracts from this dataset, from the stats files MEDS-DEV hosts. Open a task for its distributions.</p>
+      <p className="muted small">
+        The cohort each task extracts from this dataset, and from its demo build, from the stats files MEDS-DEV hosts. Open a task for its
+        distributions.
+      </p>
       <div className="table-scroll">
         <table className="cohort-results">
           <thead>
@@ -480,7 +478,7 @@ export function DatasetCohorts({ dataset, registry, onOpenTask }: { dataset: str
             </tr>
           </thead>
           <tbody>
-            {entries.map(({ task, h }) => (
+            {entries.map(({ task, h, demo }) => (
               <tr key={h.path}>
                 <td>
                   <button className="link-button" onClick={() => onOpenTask(task)}>
@@ -489,6 +487,7 @@ export function DatasetCohorts({ dataset, registry, onOpenTask }: { dataset: str
                 </td>
                 <td>
                   <code>{h.datasetVersion}</code>
+                  {demo && <span className="muted small"> · demo build</span>}
                 </td>
                 <td className="num">{fmtCount(h.counts.nSamples)}</td>
                 <td className="num">{fmtCount(h.counts.nSubjects)}</td>

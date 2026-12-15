@@ -193,6 +193,18 @@ export function allHostedCohorts(tasksManifest: unknown): Map<string, HostedCoho
 }
 
 /**
+ * The hosted cohorts of a dataset, for its page: its own and its demo build's (`eICU-demo`), which MEDS-DEV files
+ * under the demo's name because a demo build records the full dataset's name and release. Sorted by task, the full
+ * dataset's before the demo's, then by dataset version.
+ */
+export function datasetCohorts(tasksManifest: unknown, dataset: string): { task: string; h: HostedCohort; demo: boolean }[] {
+  const demo = `${dataset}-demo`;
+  return [...allHostedCohorts(tasksManifest)]
+    .flatMap(([task, hosted]) => hosted.filter((h) => h.dataset === dataset || h.dataset === demo).map((h) => ({ task, h, demo: h.dataset === demo })))
+    .sort((a, b) => a.task.localeCompare(b.task) || Number(a.demo) - Number(b.demo) || a.h.datasetVersion.localeCompare(b.h.datasetVersion));
+}
+
+/**
  * A result's cohort block (MEDS-DEV's `compact_block`): the dataset version, the task digest, the headline
  * counts and the held-out cell, at the paths they have in a stats file. Kept as the raw leaves, by path, so the
  * comparison can name them as MEDS-DEV does (`counts.n_subjects`).

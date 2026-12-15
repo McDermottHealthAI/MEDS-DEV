@@ -165,6 +165,11 @@ export interface Registry {
   datasets: Set<string>;
   tasks: Set<string>;
   models: Set<string>;
+  /**
+   * The demo names (`MIMIC-IV-demo`) of the datasets that declare a demo build (`commands.build_demo`): MEDS-DEV
+   * records a demo build's results, and files its cohort stats, under that name.
+   */
+  demoDatasets?: Set<string>;
   /** The entity manifests as published (for references, links and descriptions). */
   raw?: { datasets: unknown; tasks: unknown; models: unknown };
 }

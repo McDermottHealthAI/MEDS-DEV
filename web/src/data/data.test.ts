@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
 import { buildMatrix, datasetsOf, decodeDatasets, encodeDatasets, entryKey, higherIsBetter } from "./leaderboard";
-import { extractJsonBlock, isAskMeds, parseLenientJson, toRow } from "./normalize";
-import { loadAll, rowsFromAllResults, rowsFromIssues, rowsFromLocalFiles, withApiCache, withTimeout } from "./sources";
+import { extractJsonBlock, isAskMeds, parseLenientJson, toRow, unregisteredNames } from "./normalize";
+import { loadAll, registryFrom, rowsFromAllResults, rowsFromIssues, rowsFromLocalFiles, withApiCache, withTimeout } from "./sources";
 import type { ResultRow } from "./types";
 
 const cfg = resolveConfig("?pending=1");
@@ -54,6 +54,19 @@ describe("toRow", () => {
     expect(row.askMeds).toBe(true);
     expect(row.isDemo).toBe(true);
     expect(isAskMeds("unearth-ai-1.0", "anything")).toBe(true);
+  });
+  it("registers a demo name (`MIMIC-IV-demo`) for each dataset with a demo build, as MEDS-DEV does", () => {
+    const reg = registryFrom(
+      {
+        "MIMIC-IV": { data: { entity: { commands: { build_demo: "x", build_full: "y" } } } },
+        INSPECT: { data: { entity: { commands: { build_full: "y" } } } },
+      },
+      { t: { data: { entity: {} } } },
+      { m: { data: { entity: {} } } },
+    );
+    const names = (dataset: string) => unregisteredNames({ dataset, task: "t", model: "m" }, reg);
+    expect([names("MIMIC-IV"), names("MIMIC-IV-demo"), names("INSPECT-demo"), names("eICU-demo")]).toEqual([[], [], ["dataset"], ["dataset"]]);
+    expect([...reg.datasets]).toEqual(["MIMIC-IV", "INSPECT"]);
   });
   it("collects problems instead of throwing", () => {
     const row = toRow({ dataset: 3, timestamp: "2999-01-01T00:00:00Z", result: { w: { auc: "x" } } }, ctx);
@@ -329,7 +342,7 @@ describe("loadAll with fixtures", () => {
     expect(new Set(flagged.map((r) => `${r.task} ${r.unregistered}`))).toEqual(
       new Set(["readmission/general_hospital/30d task"]),
     );
-    expect(datasetsOf(res.rows)).toEqual(["eICU", "MIMIC-IV", "MIMIC-IV-demo"]);
+    expect(datasetsOf(res.rows)).toEqual(["MIMIC-IV", "eICU-demo", "MIMIC-IV-demo"]);
   });
 
   it("survives a failing source", async () => {

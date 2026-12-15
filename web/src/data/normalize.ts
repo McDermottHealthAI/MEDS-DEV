@@ -290,7 +290,7 @@ export function toRow(raw: unknown, ctx: RowContext): ResultRow {
 export function unregisteredNames(row: Pick<ResultRow, "dataset" | "task" | "model">, reg: Registry): EntityKind[] {
   if (!reg.loaded) return [];
   const out: EntityKind[] = [];
-  if (!reg.datasets.has(row.dataset)) out.push("dataset");
+  if (!reg.datasets.has(row.dataset) && !reg.demoDatasets?.has(row.dataset)) out.push("dataset");
   if (!reg.tasks.has(row.task)) out.push("task");
   if (!reg.models.has(row.model)) out.push("model");
   return out;

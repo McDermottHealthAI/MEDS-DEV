@@ -43,8 +43,8 @@ export function fixtureFetcher(cfg: DataConfig, delayMs = 0): Fetcher {
     [cfg.statsSnapshotUrl]: statsSnapshot,
     [cfg.docsUrl]: docs,
     [cfg.apiUrl]: api,
-    [cohortFileUrl(cfg.repo, "cohort_stats/eICU/2.0.1_0.4.0/mortality/in_hospital/first_24h_of_icu.json")]: cohortEicuDemo,
-    [cohortFileUrl(cfg.repo, "cohort_stats/MIMIC-IV/2.2_0.4.0/mortality/in_icu/first_24h.json")]: cohortMimicDemo,
+    [cohortFileUrl(cfg.repo, "cohort_stats/eICU-demo/2.0.1_0.4.0/mortality/in_hospital/first_24h_of_icu.json")]: cohortEicuDemo,
+    [cohortFileUrl(cfg.repo, "cohort_stats/MIMIC-IV-demo/2.2_0.4.0/mortality/in_icu/first_24h.json")]: cohortMimicDemo,
   };
   return async (url, note) => {
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));

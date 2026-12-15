@@ -155,6 +155,10 @@
     "data": {
       "type": "dataset",
       "entity": {
+        "commands": {
+          "build_demo": "meds-extract-run spec=MIMIC-IV dataset_key=demo download_dest_dir=\"{raw_input_dir}\" output_dir=\"{output_dir}\"",
+          "build_full": "meds-extract-run spec=MIMIC-IV download_dest_dir=\"{raw_input_dir}\" output_dir=\"{output_dir}\""
+        },
         "metadata": {
           "description": "A MEDS version of MIMIC-IV 3.1, the deidentified electronic health records of patients admitted to the emergency department or an intensive care unit at the Beth Israel Deaconess Medical Center in Boston, built with the MIMIC_IV_MEDS ETL.",
           "links": [
@@ -253,6 +257,10 @@
     "data": {
       "type": "dataset",
       "entity": {
+        "commands": {
+          "build_demo": "meds-extract-run spec=eICU dataset_key=demo download_dest_dir=\"{raw_input_dir}\" output_dir=\"{output_dir}\"",
+          "build_full": "meds-extract-run spec=eICU download_dest_dir=\"{raw_input_dir}\" output_dir=\"{output_dir}\""
+        },
         "metadata": {
           "description": "A MEDS version of eICU.",
           "links": [

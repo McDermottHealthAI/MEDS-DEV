@@ -214,9 +214,9 @@
             "n_subjects_with_death": 20,
             "outcome_suppressed": true
           },
-          "dataset": "MIMIC-IV",
+          "dataset": "MIMIC-IV-demo",
           "dataset_version": "2.2:0.4.0",
-          "path": "cohort_stats/MIMIC-IV/2.2_0.4.0/mortality/in_icu/first_24h.json",
+          "path": "cohort_stats/MIMIC-IV-demo/2.2_0.4.0/mortality/in_icu/first_24h.json",
           "status": "fresh"
         }
       ]
@@ -246,9 +246,9 @@
             "prevalence": 0.0724,
             "subject_prevalence": 0.0703
           },
-          "dataset": "eICU",
+          "dataset": "eICU-demo",
           "dataset_version": "2.0.1:0.4.0",
-          "path": "cohort_stats/eICU/2.0.1_0.4.0/mortality/in_hospital/first_24h_of_icu.json",
+          "path": "cohort_stats/eICU-demo/2.0.1_0.4.0/mortality/in_hospital/first_24h_of_icu.json",
           "status": "fresh"
         }
       ],

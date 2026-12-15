@@ -158,8 +158,11 @@ reads that list and the files themselves from MEDS-DEV's `main` ([`web/src/data/
     (counts 1%, prevalence 1 point, other counts 5%, the same task digest), so a pending submission shows why it would be
     rejected and an accepted one shows if its file was regenerated since. It is in the result drawer and, per task,
     under *Results checked against a hosted cohort*. A result without a block is *not checked*; a block whose dataset
-    version has no file says so.
-- **Dataset pages** list the dataset's task cohorts (from `tasks.json` alone; no file is fetched).
+    version has no file says so. Results are looked up by their own dataset name, as MEDS-DEV does: a demo build's
+    files sit under the demo's name (`MIMIC-IV-demo`), because its `dataset.json` records the full dataset's name and
+    release.
+- **Dataset pages** list the dataset's task cohorts, and its demo build's, marked as such (from `tasks.json` alone; no
+    file is fetched).
 
 Until MEDS-DEV publishes `data.cohort_stats`, the sections say no file is hosted. `?data=fixtures&pending=1` shows them
 with MEDS-DEV's two demo files (`mortality/in_icu/first_24h` on the MIMIC-IV demo, nearly all withheld, and
