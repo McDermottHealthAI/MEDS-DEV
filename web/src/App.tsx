@@ -113,6 +113,9 @@ export function App() {
       : "overall";
   // Decimal places shown in the leaderboard; hovering a value shows one more.
   const [decimalsParam, setDecimals] = useQueryState("decimals", String(DEFAULT_DECIMALS));
+  // Runs a model marks unsupported (a task it cannot express): counted at chance AUROC (the default) or left out.
+  const [unsupParam, setUnsup] = useQueryState("unsup", "chance");
+  const skipUnsupported = unsupParam === "skip";
   const decimals = [1, 2, 3, 4].includes(Number(decimalsParam)) ? Number(decimalsParam) : DEFAULT_DECIMALS;
   const [datasetsParam, setDatasetsParam] = useQueryState("datasets", "");
   // The overall ranking's tasks: absent = all of them; `-` = none.
@@ -207,10 +210,20 @@ export function App() {
   const fullDatasets = useMemo(() => datasets.filter((d) => !normalize.isDemoDataset(d)), [datasets]);
   const chosenDatasets = useMemo(() => decodeDatasets(datasetsParam, fullDatasets), [datasetsParam, fullDatasets]);
   const multi = lbView !== "dataset";
-  const datasetRows = useMemo(() => {
+  const viewRows = useMemo(() => {
     const keep = multi ? new Set(chosenDatasets) : new Set([activeDataset]);
     return rows.filter((r) => keep.has(r.dataset));
   }, [rows, multi, chosenDatasets, activeDataset]);
+  // Unsupported runs in the view, per model, for the "Unsupported tasks" control.
+  const unsupported = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of viewRows) if (leaderboard.noMetricsReason(r) === "unsupported") m.set(r.model, (m.get(r.model) ?? 0) + 1);
+    return m;
+  }, [viewRows]);
+  const datasetRows = useMemo(
+    () => (skipUnsupported ? viewRows.filter((r) => leaderboard.noMetricsReason(r) !== "unsupported") : viewRows),
+    [viewRows, skipUnsupported],
+  );
   // Coverage counts the pairs of the view's datasets (all tasks, every model), then drops the models below it.
   // Only results with a value for the selected weighting and metric count: a failed run is not coverage.
   const counted = useMemo(() => hasValue(weighting, metric), [weighting, metric]);
@@ -565,6 +578,24 @@ export function App() {
                 </>
               )}
               <MinCoverageField value={minCov} onChange={setMinCov} hidden={lbCovered.hidden} totalPairs={lbTotalPairs} />
+              {leaderboard.isAuroc(metric) && unsupported.size > 0 && (
+                <label
+                  className="field"
+                  title={
+                    `Runs a model marks unsupported (a task it cannot express) have no metrics. Counted at chance, AUROC ${leaderboard.CHANCE_AUROC}, ` +
+                    "a model cannot gain by skipping tasks, but where it does well or poorly is clouded by tasks it never ran. Left out, every " +
+                    "comparison uses only the tasks it ran (it then competes on fewer tasks). Here: " +
+                    [...unsupported].map(([m, n]) => `${m} ${n}`).join(", ") +
+                    "."
+                  }
+                >
+                  <span className="field__label">Unsupported tasks</span>
+                  <select value={skipUnsupported ? "skip" : "chance"} onChange={(e) => setUnsup(e.target.value === "skip" ? "skip" : "")}>
+                    <option value="chance">Count at chance ({leaderboard.CHANCE_AUROC})</option>
+                    <option value="skip">Leave out</option>
+                  </select>
+                </label>
+              )}
               <label className="field">
                 <span className="field__label">Weighting</span>
                 <select value={weighting} onChange={(e) => setWeighting(e.target.value)}>

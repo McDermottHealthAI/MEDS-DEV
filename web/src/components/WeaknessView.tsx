@@ -17,7 +17,8 @@ import {
   type WeakSort,
 } from "../data/weaknesses";
 import { useQueryState } from "../queryState";
-import { SourceBadge } from "./Badges";
+import { SourceBadge, StatusBadge } from "./Badges";
+import { CHANCE_AUROC, isAuroc, noMetricsReason } from "../data/leaderboard";
 import { TableFlow } from "./Leaderboard";
 import { ModelPill, useModelLabel } from "./ModelPill";
 
@@ -399,6 +400,15 @@ export function WeaknessView({
           "It shares no pair with another shown model, so it cannot be ranked."
         )}{" "}
         {w.alone > 0 && `${w.alone} pair${w.alone === 1 ? " only it has is" : "s only it has are"} not ranked. `}
+        {(() => {
+          const atChance = w.pairs.filter((p) => noMetricsReason(p.row) === "unsupported").length;
+          return atChance > 0 && isAuroc(metric) ? (
+            <>
+              <strong>{atChance}</strong> of its ranked pairs are tasks it marks unsupported (cannot express), counted at chance ({CHANCE_AUROC}); set{" "}
+              <em>Unsupported tasks: Leave out</em> above to judge it only on the tasks it ran.{" "}
+            </>
+          ) : null;
+        })()}
         Groups with few pairs are noisy; click a group to list its pairs.
       </p>
 
@@ -511,6 +521,12 @@ export function WeaknessView({
                       >
                         <code>{p.task}</code>
                       </button>
+                      {noMetricsReason(p.row) && (
+                        <>
+                          {" "}
+                          <StatusBadge row={p.row} />
+                        </>
+                      )}
                     </td>
                     <td className="num" title={rankTitle(p)}>
                       {p.rank} <span className="muted">/ {p.field}</span>
