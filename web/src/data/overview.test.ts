@@ -14,14 +14,14 @@ describe("buildOverview", () => {
     const { registry, rows } = await load();
     const o = buildOverview(registry, rows);
     expect(o.datasets.filter((d) => d.registered)).toHaveLength(14);
-    expect(o.tasks.filter((t) => t.registered)).toHaveLength(8);
+    expect(o.tasks.filter((t) => t.registered)).toHaveLength(9);
     expect(o.models.filter((m) => m.registered).map((m) => m.name)).toEqual(["cehrbert", "genhpf", "meds_tab/tiny", "random_predictor"]);
     // The removed readmission task still has accepted results, so it is listed, flagged.
     expect(o.tasks.find((t) => t.name === "readmission/general_hospital/30d")).toMatchObject({ registered: false, results: 3 });
     // MIMIC-IV has every accepted fixture result, so it leads the columns.
     expect(o.datasets[0]).toMatchObject({ name: "MIMIC-IV", results: 10 });
-    // The fixtures' other pending results (2) and the local one are on MIMIC-IV-demo, so not counted.
-    expect(o.totals).toMatchObject({ accepted: 10, pending: 1, local: 0 });
+    // Two pending results are on MIMIC-IV and eICU; the other two and the local one are on MIMIC-IV-demo, so not counted.
+    expect(o.totals).toMatchObject({ accepted: 10, pending: 2, local: 0 });
   });
 
   it("knows per task and dataset whether the task is supported, and which models have results", async () => {
@@ -55,7 +55,7 @@ describe("buildOverview", () => {
     expect([count("pending", true), count("local", true)]).toEqual([2, 1]);
     const acceptedDemo = { ...rows.find((r) => r.source === "accepted")!, id: "accepted:demo", dataset: "MIMIC-IV-demo", isDemo: true };
     const o = buildOverview(registry, [...rows, acceptedDemo]);
-    expect(o.totals).toMatchObject({ accepted: 10, pending: 1, local: 0, submitted: 11 });
+    expect(o.totals).toMatchObject({ accepted: 10, pending: 2, local: 0, submitted: 12 });
   });
 });
 

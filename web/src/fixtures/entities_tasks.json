@@ -168,6 +168,7 @@
   "mortality": {
     "name": "mortality",
     "children": [
+      "mortality/in_hospital",
       "mortality/in_icu"
     ],
     "data": {
@@ -203,7 +204,124 @@
             "Zigong"
           ]
         }
-      }
+      },
+      "cohort_stats": [
+        {
+          "counts": {
+            "n_null_labels": 0,
+            "n_samples": 75,
+            "n_subjects": 55,
+            "n_subjects_with_death": 20,
+            "outcome_suppressed": true
+          },
+          "dataset": "MIMIC-IV",
+          "dataset_version": "2.2:0.4.0",
+          "path": "cohort_stats/MIMIC-IV/2.2_0.4.0/mortality/in_icu/first_24h.json",
+          "status": "fresh"
+        }
+      ]
     }
+  },
+  "mortality/in_hospital": {
+    "children": [
+      "mortality/in_hospital/first_24h_of_icu"
+    ],
+    "data": {
+      "type": "task"
+    },
+    "name": "mortality/in_hospital"
+  },
+  "mortality/in_hospital/first_24h_of_icu": {
+    "children": [],
+    "data": {
+      "cohort_stats": [
+        {
+          "counts": {
+            "n_null_labels": 0,
+            "n_positive": 160,
+            "n_samples": 2205,
+            "n_subjects": 1920,
+            "n_subjects_with_death": 135,
+            "n_subjects_with_positive": 135,
+            "prevalence": 0.0724,
+            "subject_prevalence": 0.0703
+          },
+          "dataset": "eICU",
+          "dataset_version": "2.0.1:0.4.0",
+          "path": "cohort_stats/eICU/2.0.1_0.4.0/mortality/in_hospital/first_24h_of_icu.json",
+          "status": "fresh"
+        }
+      ],
+      "entity": {
+        "metadata": {
+          "contacts": [
+            {
+              "github_username": "rvandewater",
+              "name": "Robin van de Water"
+            }
+          ],
+          "description": "In-hospital mortality, predicted 24 hours after ICU admission from all data up to then. The label is death before the next hospital discharge. Patients who die or leave hospital within the first 24 hours of the ICU stay are excluded. One of four data windows (12, 24, 48, 72 hours) of the same task. Source literature: Harutyunyan et al. (2019). Multitask learning and benchmarking with clinical time series data. Johnson et al. (2017). Reproducibility in critical care: a mortality prediction case study.",
+          "links": [
+            "https://github.com/YerevaNN/mimic3-benchmarks/blob/master/README.md#L119",
+            "https://github.com/alistairewj/reproducibility-mimic/blob/1f233f1b0f3d876cf4c5cc322efcd8587bd26002/queries/dm_cohort.sql#L137-L139"
+          ],
+          "supported_datasets": [
+            "AUMCdb",
+            "CDSL",
+            "HIRID",
+            "INSPIRE",
+            "MC-MED",
+            "MIMIC-III-CareVue",
+            "MIMIC-IV",
+            "NWICU",
+            "PICdb",
+            "SICdb",
+            "Zigong",
+            "eICU"
+          ]
+        },
+        "predicates": {
+          "death": {
+            "code": {
+              "regex": "MEDS_DEATH.*"
+            }
+          },
+          "discharge_or_death": {
+            "expr": "or(hospital_discharge, death)"
+          },
+          "hospital_discharge": "???",
+          "icu_admission": "???"
+        },
+        "trigger": "icu_admission",
+        "windows": {
+          "in_stay": {
+            "end": "start + 24h",
+            "end_inclusive": true,
+            "has": {
+              "death": "(None, 0)",
+              "hospital_discharge": "(None, 0)"
+            },
+            "start": "trigger",
+            "start_inclusive": false
+          },
+          "input": {
+            "end": "trigger + 24h",
+            "end_inclusive": true,
+            "index_timestamp": "end",
+            "start": null,
+            "start_inclusive": true
+          },
+          "target": {
+            "end": "start -> discharge_or_death",
+            "end_inclusive": true,
+            "label": "death",
+            "start": "in_stay.end",
+            "start_inclusive": false
+          }
+        }
+      },
+      "type": "task"
+    },
+    "name": "mortality/in_hospital/first_24h_of_icu"
   }
 }

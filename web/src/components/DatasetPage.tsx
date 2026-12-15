@@ -11,6 +11,7 @@ import type { Registry, ResultRow } from "../data/types";
 import { AskMedsLink } from "./AskMedsLink";
 import { CheckValue, CodeTailChart, DepthBreadthChart, PlaceLine } from "./DatasetCompare";
 import { DistributionChart, MEASURES, Meter, QuantileTable, distribution, formatValue, share, useDatasetPlaces, useDatasetStats, type MeasureKey } from "./DatasetStats";
+import { DatasetCohorts } from "./CohortStats";
 import { Refs, plain, useEntities, type OpenTask } from "./EntityPages";
 import { EditLink, ViewLink } from "./FileLinks";
 import { Markdown } from "./Markdown";
@@ -190,6 +191,8 @@ export function DatasetPage({
         </div>
         <Refs papers={papers.get(`dataset:${name}`)} />
       </section>
+
+      <DatasetCohorts dataset={name} registry={registry} onOpenTask={onOpenTask} />
 
       {place && places?.locations && (
         <section className="task-section">

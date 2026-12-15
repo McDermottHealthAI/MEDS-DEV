@@ -4,10 +4,15 @@
  * The task page's files for `mortality/in_icu/first_24h` (config, Taskviz figure and tables) are SYNTHETIC,
  * and so are the dataset locations and the map's outline (`dataset_locations.yaml`, `world_outline.txt`),
  * and so are the docs and API reference (`docs.json`, `api.json`), which follow the `_web` schema.
+ * The two cohort stats files are MEDS-DEV's own (`cohort_stats/`, from the open MIMIC-IV and eICU demos), listed in
+ * `entities_tasks.json` as `meds-dev-collate-entities` lists them; the cohort blocks of pending results #9001 and
+ * #9005 are SYNTHETIC (#9001's dataset version has no hosted file, #9005's cohort lost subjects).
  */
 // Imported as text: like the live file, it contains bare NaN values that JSON.parse rejects.
 import allResultsText from "../fixtures/all_results.json?raw";
 import api from "../fixtures/api.json";
+import cohortEicuDemo from "../fixtures/cohort_stats_eicu_demo.json";
+import cohortMimicDemo from "../fixtures/cohort_stats_mimic_iv_demo.json";
 import docs from "../fixtures/docs.json";
 import datasets from "../fixtures/entities_datasets.json";
 import models from "../fixtures/entities_models.json";
@@ -21,6 +26,7 @@ import taskFigure from "../fixtures/task_figure.svg?url";
 import taskPredicates from "../fixtures/task_predicates.md?raw";
 import taskWindows from "../fixtures/task_windows.md?raw";
 import worldOutline from "../fixtures/world_outline.txt?raw";
+import { cohortFileUrl } from "./cohortStats";
 import { resolveConfig, type DataConfig } from "./config";
 import { parseWithNote, type Fetcher } from "./sources";
 import { taskFigureUrls, taskFiles, type TextFetcher } from "./tasks";
@@ -37,6 +43,8 @@ export function fixtureFetcher(cfg: DataConfig, delayMs = 0): Fetcher {
     [cfg.statsSnapshotUrl]: statsSnapshot,
     [cfg.docsUrl]: docs,
     [cfg.apiUrl]: api,
+    [cohortFileUrl(cfg.repo, "cohort_stats/eICU/2.0.1_0.4.0/mortality/in_hospital/first_24h_of_icu.json")]: cohortEicuDemo,
+    [cohortFileUrl(cfg.repo, "cohort_stats/MIMIC-IV/2.2_0.4.0/mortality/in_icu/first_24h.json")]: cohortMimicDemo,
   };
   return async (url, note) => {
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));

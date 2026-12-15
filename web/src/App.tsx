@@ -369,6 +369,7 @@ export function App() {
             onBack={() => navigate("tasks")}
             onLeaderboard={(ds) => navigate("leaderboard", ds)}
             onOpenDataset={openDataset}
+            onOpenResult={setSelected}
           />
         )}
         {modelPage && data && (
@@ -694,7 +695,7 @@ export function App() {
       </MarkdownContext.Provider>
       </ModelLinkContext.Provider>
 
-      {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} onOpenTask={openTask} />}
+      {selected && <ResultDrawer row={selected} repo={cfg.repo} cfg={cfg} registry={data?.registry} onClose={() => setSelected(null)} onOpenTask={openTask} />}
 
       <StylePanel />
       <Footer repo={cfg.repo} webRef={cfg.webRef} loadedAt={data?.loadedAt} onOpenDebug={() => setDebugOpen(true)} />

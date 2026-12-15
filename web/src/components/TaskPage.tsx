@@ -18,6 +18,7 @@ import {
 } from "../data/tasks";
 import type { Registry, ResultRow } from "../data/types";
 import { AskMedsLink } from "./AskMedsLink";
+import { TaskCohorts } from "./CohortStats";
 import { EditLink, ViewLink } from "./FileLinks";
 import { ReadmeDetails } from "./Markdown";
 import { Refs, plain, taskLabel, useEntities } from "./EntityPages";
@@ -207,6 +208,7 @@ export function TaskPage({
   onBack,
   onLeaderboard,
   onOpenDataset,
+  onOpenResult,
 }: {
   task: string;
   registry: Registry;
@@ -216,6 +218,8 @@ export function TaskPage({
   onBack: () => void;
   onLeaderboard: (dataset: string) => void;
   onOpenDataset: (name: string) => void;
+  /** Opens a result's details (the cohort section's "Details"). */
+  onOpenResult?: (row: ResultRow) => void;
 }) {
   const { repo } = cfg;
   const { o, papers } = useEntities(registry, rows, repo);
@@ -368,6 +372,8 @@ export function TaskPage({
           </div>
         )}
       </section>
+
+      <TaskCohorts task={task} cfg={cfg} registry={registry} rows={rows} onOpenResult={onOpenResult} />
 
       {info.registered && <FigureSection task={task} cfg={cfg} fetchText={fetchText} config={config} />}
 
