@@ -315,21 +315,21 @@ describe("loadAll with fixtures", () => {
   it("combines all sources, flags unregistered names, and reports per-source status", async () => {
     const res = await loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: true });
     const bySource = (s: string) => res.rows.filter((r) => r.source === s).length;
-    expect([bySource("accepted"), bySource("pending"), bySource("local")]).toEqual([10, 3, 1]);
+    expect([bySource("accepted"), bySource("pending"), bySource("local")]).toEqual([10, 4, 1]);
     expect(res.statuses.every((s) => s.state === "ok")).toBe(true);
     // The fixture, like the live file, has bare NaN values: they are repaired and reported.
     expect(res.statuses[0].warnings?.[0]).toMatch(/NaN\/Infinity value\(s\) .* read as null/);
     expect(res.rejected.map((r) => r.ref.split(" ")[0])).toEqual(["#9004"]);
 
     const askMeds = res.rows.filter((r) => r.askMeds);
-    expect(askMeds).toHaveLength(4);
+    expect(askMeds).toHaveLength(5);
     expect(askMeds.every((r) => r.unregistered.includes("model"))).toBe(true);
     // As on the live site: accepted results for a task MEDS-DEV has since removed are flagged, not hidden.
     const flagged = res.rows.filter((r) => r.source === "accepted" && r.unregistered.length);
     expect(new Set(flagged.map((r) => `${r.task} ${r.unregistered}`))).toEqual(
       new Set(["readmission/general_hospital/30d task"]),
     );
-    expect(datasetsOf(res.rows)).toEqual(["MIMIC-IV", "MIMIC-IV-demo"]);
+    expect(datasetsOf(res.rows)).toEqual(["eICU", "MIMIC-IV", "MIMIC-IV-demo"]);
   });
 
   it("survives a failing source", async () => {

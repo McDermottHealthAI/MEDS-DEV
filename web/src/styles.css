@@ -1098,3 +1098,40 @@ html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .wk-hz__col--off { opacity: 0.4; }
 .wk-hz__dot { fill: #c8663a; fill-opacity: 0.45; }
 .wk-hz__mean { stroke: var(--ifm-font-color-base); stroke-width: 2.5; }
+
+/* Task cohorts (CohortStats.tsx): tiles, split table, bars, result checks. The bars use the chart ramp: samples in a
+   light step, positive samples (a part of them) in the strong step, so the pair reads as one quantity and its share. */
+.cohort-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0.5rem 0 1rem; }
+.cohort-picker .chip { font-size: var(--fs-sm); padding: 0.15rem 0.6rem; }
+.chip--active { background: var(--chart-tint-strong); outline: 1px solid var(--chart-hi); color: var(--ifm-font-color-base); }
+.cohort-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.cohort-tile { border-left: 3px solid var(--chart-hi); background: var(--chart-tint); border-radius: var(--radius-lg); padding: 0.7rem 0.9rem; }
+.cohort-tile__value { font-size: 1.6rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cohort-tile__value .muted { font-size: 1rem; font-weight: 500; }
+.cohort-tile__label { font-size: var(--fs-sm); color: var(--chart-ink-muted); margin-top: 0.2rem; }
+.cohort-tile__sub { font-size: var(--fs-xs); color: var(--chart-ink-muted); }
+.cohort-splits, .cohort-results, .cohort-findings { display: table; width: 100%; font-size: var(--fs-sm); margin-bottom: 0.5rem; }
+.cohort-splits td.num, .cohort-splits th.num, .cohort-results .num, .cohort-findings .num { text-align: right; font-variant-numeric: tabular-nums; }
+.cohort-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.25rem 2rem; margin: 1rem 0; }
+.cohort-bars { margin: 0; }
+.cohort-bars figcaption { font-weight: 600; margin-bottom: 0.4rem; }
+.cohort-bars__rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px 0.6rem; align-items: center; }
+.cohort-bars__row { display: contents; }
+.cohort-bars__key { font-size: var(--fs-sm); color: var(--chart-ink-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.cohort-bars__track { display: flex; align-items: center; gap: 0.4rem; min-height: 1.35rem; }
+.cohort-bars__bar { display: block; height: 1.1rem; min-width: 2px; background: var(--seq-2); border-radius: 0 4px 4px 0; overflow: hidden; position: relative; }
+.cohort-bars__pos { position: absolute; left: 0; top: 0; bottom: 0; background: var(--chart-hi-strong); border-right: 2px solid var(--surface); }
+.cohort-bars__row:hover .cohort-bars__bar { background: var(--seq-3); }
+.cohort-bars__value { font-size: var(--fs-xs); white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--chart-ink); }
+.cohort-bars__note { margin: 0.3rem 0 0; }
+.cohort-legend { margin: 0.4rem 0 0; color: var(--chart-ink-muted); }
+.cohort-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; vertical-align: -0.1rem; margin: 0 0.15rem 0 0.4rem; }
+.cohort-swatch:first-child { margin-left: 0; }
+.cohort-swatch--samples { background: var(--seq-2); }
+.cohort-swatch--pos { background: var(--chart-hi-strong); }
+.cohort-subhead { font-size: var(--fs-md, 1rem); margin-top: 1.25rem; }
+.cohort-findings code { word-break: break-all; }
+.cohort-findings__note { font-size: var(--fs-xs); }
+.cohort-findings--error .cohort-findings__note { color: var(--ifm-color-danger-darkest); }
+[data-theme="dark"] .cohort-findings--error .cohort-findings__note { color: var(--ifm-color-danger-lightest); }
+.cohort-check p { margin-bottom: 0.4rem; }

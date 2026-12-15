@@ -1,19 +1,26 @@
 import { useState } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import { describeSubset } from "../data/normalize";
-import type { ResultRow } from "../data/types";
+import type { DataConfig } from "../data/config";
+import type { Registry, ResultRow } from "../data/types";
 import { MetricValue, RowBadges, SubsetLegend } from "./Badges";
+import { CohortCheckPanel } from "./CohortStats";
 import { useModelLabel } from "./ModelPill";
 
 /** Everything about one result: where it came from, all metrics, problems, and the raw JSON. */
 export function ResultDrawer({
   row,
   repo,
+  cfg,
+  registry,
   onClose,
   onOpenTask,
 }: {
   row: ResultRow;
   repo: string;
+  /** For the cohort check (the hosted file is read through the same fetcher as the other data). */
+  cfg?: DataConfig;
+  registry?: Registry;
   onClose: () => void;
   /** Opens the task's own page. */
   onOpenTask?: (task: string) => void;
@@ -123,6 +130,13 @@ export function ResultDrawer({
           MEDS-DEV's current entity registry does not list this result's {row.unregistered.join(", ")}. MEDS-DEV accepts
           such results (it only validates names for results made with its current release), so they are shown, flagged.
         </p>
+      )}
+
+      {cfg && registry && (
+        <>
+          <h3>Cohort</h3>
+          <CohortCheckPanel row={row} cfg={cfg} registry={registry} />
+        </>
       )}
 
       <h3>Metrics</h3>
