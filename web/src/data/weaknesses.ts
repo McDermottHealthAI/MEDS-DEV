@@ -1,5 +1,5 @@
 /**
- * One model's weaknesses: on each (dataset, task) pair it has a result for, its rank among the shown
+ * One model's weaknesses (or strengths): on each (dataset, task) pair it has a result for, its rank among the shown
  * models with a result there, sorted worst first, and the same summarised by task family and by
  * dataset, so a pattern (e.g. "last on every in-ICU mortality task") stands out from one bad task.
  *
@@ -32,6 +32,13 @@ export interface PairRank {
   best: { key: string; model: string; source: SourceKind; value: number };
   /** How far behind the best it is, ≥ 0, in the metric's units (sign flipped for lower-is-better metrics). */
   gap: number;
+  /**
+   * Its score minus the best other model's on this pair, in the metric's units (sign flipped for
+   * lower-is-better metrics): > 0 is its lead when it is first, < 0 how far behind the best it is.
+   */
+  margin: number;
+  /** The best other entry on this pair: the runner-up when the model is first, else the best. */
+  rival: { key: string; model: string; source: SourceKind; value: number };
   /** The model's result on this pair (newest), for the result drawer. */
   row: ResultRow;
 }
@@ -44,7 +51,13 @@ export interface GroupStat {
   meanPosition: number;
   /** Pairs where it ranked last. */
   last: number;
+  /** Pairs where it ranked first (ties included). */
+  first: number;
   meanGap: number;
+  /** Mean `margin` (its lead over the best other model; negative when behind). */
+  meanMargin: number;
+  /** Sort key when groups have a natural order (horizons); unset otherwise. */
+  order?: number;
 }
 
 export interface Weaknesses {
@@ -55,6 +68,57 @@ export interface Weaknesses {
   alone: number;
   byFamily: GroupStat[];
   byDataset: GroupStat[];
+  /** By prediction horizon (see `taskHorizon`), shortest first. */
+  byHorizon: GroupStat[];
+}
+
+/**
+ * A task's prediction horizon, from its name: how far ahead the outcome is looked for. `days` is set when the
+ * name states it (`..._1095d`, `fixed_horizon/28d_after_...`, `next_24h`, `within_7d`, `shorter_than_48h`);
+ * otherwise a kind: until discharge (`in_icu`, `in_hospital`, `until_discharge`), the next lab result, or other.
+ * `bin` groups nearby horizons, `order` sorts the bins (shortest first, the kinds last).
+ */
+export interface Horizon {
+  days?: number;
+  bin: string;
+  order: number;
+}
+
+const UNIT_DAYS: Record<string, number> = { h: 1 / 24, d: 1, y: 365 };
+const HORIZON_BINS: [maxDays: number, bin: string][] = [
+  [1, "≤ 1 day"],
+  [7, "2–7 days"],
+  [32, "8–32 days"],
+  [90, "1–3 months"],
+  [365, "≤ 1 year"],
+  [730, "≤ 2 years"],
+  [1095, "≤ 3 years"],
+  [1825, "≤ 5 years"],
+  [Infinity, "> 5 years"],
+];
+const HORIZON_KINDS = ["next lab result", "until discharge", "other"];
+/** Every horizon bin, in order (for an axis). */
+export const HORIZON_ORDER: string[] = [...HORIZON_BINS.map(([, b]) => b), ...HORIZON_KINDS];
+
+export function taskHorizon(task: string): Horizon {
+  const kind = (bin: string): Horizon => ({ bin, order: HORIZON_ORDER.indexOf(bin) });
+  if (/until_discharge/.test(task)) return kind("until discharge");
+  const segs = task.split("/");
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    const m =
+      s.match(/(?:^|_)(?:next|within|than)_(\d+)([hdy])(?:_|$)/) ??
+      s.match(/^(\d+)([hdy])(?:_|$)/) ??
+      s.match(/_(\d+)([hdy])(?:_with_\d+[hdy]_history)?$/);
+    // `first_24h` and `gap_4h` are the observation window and its gap, not the horizon.
+    if (!m || /(?:first|gap)$/.test(s.slice(0, m.index))) continue;
+    const days = Number(m[1]) * UNIT_DAYS[m[2]];
+    const b = HORIZON_BINS.findIndex(([max]) => days <= max + 1e-9);
+    return { days, bin: HORIZON_BINS[b][1], order: b };
+  }
+  if (/next_result/.test(task)) return kind("next lab result");
+  if (/(?:^|\/)(?:in_icu|in_hospital)(?:\/|$)|same_hospital_stay/.test(task)) return kind("until discharge");
+  return kind("other");
 }
 
 /** A task's family: its first two name parts for longer names (`mortality/in_icu`), else the first. */
@@ -101,26 +165,34 @@ function groupBy(pairs: PairRank[], keyOf: (p: PairRank) => string): GroupStat[]
       pairs: ps.length,
       meanPosition: ps.reduce((s, p) => s + p.position, 0) / ps.length,
       last: ps.filter((p) => p.rank === p.field).length,
+      first: ps.filter((p) => p.rank === 1).length,
       meanGap: ps.reduce((s, p) => s + p.gap, 0) / ps.length,
+      meanMargin: ps.reduce((s, p) => s + p.margin, 0) / ps.length,
     }))
     .sort((a, b) => b.meanPosition - a.meanPosition || b.meanGap - a.meanGap || b.pairs - a.pairs || a.key.localeCompare(b.key));
 }
 
-/** How the weakness tables are ordered: worst position first, or biggest gap to the best first. */
+/**
+ * How the tables are ordered: by position, or by distance to the others (`gap`): in weaknesses the gap to
+ * the best model, biggest first; in strengths the margin over the best other model, biggest lead first.
+ */
 export type WeakSort = "position" | "gap";
+/** Weaknesses (worst first) or strengths (best first). */
+export type WeakMode = "weak" | "strong";
 
-/** `pairs` ordered by `by` (a new array); ties fall back to the other key, then field size and names. */
-export function sortPairs(pairs: readonly PairRank[], by: WeakSort): PairRank[] {
-  const primary = by === "gap" ? (a: PairRank, b: PairRank) => b.gap - a.gap || b.position - a.position : (a: PairRank, b: PairRank) => b.position - a.position || b.gap - a.gap;
+/** `pairs` ordered by `by` in `mode` (a new array); ties fall back to the other key, then field size and names. */
+export function sortPairs(pairs: readonly PairRank[], by: WeakSort, mode: WeakMode = "weak"): PairRank[] {
+  const pos = (a: PairRank, b: PairRank) => (mode === "weak" ? b.position - a.position : a.position - b.position);
+  const dist = (a: PairRank, b: PairRank) => (mode === "weak" ? b.gap - a.gap : b.margin - a.margin);
+  const primary = by === "gap" ? (a: PairRank, b: PairRank) => dist(a, b) || pos(a, b) : (a: PairRank, b: PairRank) => pos(a, b) || dist(a, b);
   return [...pairs].sort((a, b) => primary(a, b) || b.field - a.field || a.dataset.localeCompare(b.dataset) || a.task.localeCompare(b.task));
 }
 
-/** `groups` ordered by `by` (mean position or mean gap; a new array). */
-export function sortGroups(groups: readonly GroupStat[], by: WeakSort): GroupStat[] {
-  const primary =
-    by === "gap"
-      ? (a: GroupStat, b: GroupStat) => b.meanGap - a.meanGap || b.meanPosition - a.meanPosition
-      : (a: GroupStat, b: GroupStat) => b.meanPosition - a.meanPosition || b.meanGap - a.meanGap;
+/** `groups` ordered by `by` in `mode` (mean position, or mean gap / mean margin; a new array). */
+export function sortGroups(groups: readonly GroupStat[], by: WeakSort, mode: WeakMode = "weak"): GroupStat[] {
+  const pos = (a: GroupStat, b: GroupStat) => (mode === "weak" ? b.meanPosition - a.meanPosition : a.meanPosition - b.meanPosition);
+  const dist = (a: GroupStat, b: GroupStat) => (mode === "weak" ? b.meanGap - a.meanGap : b.meanMargin - a.meanMargin);
+  const primary = by === "gap" ? (a: GroupStat, b: GroupStat) => dist(a, b) || pos(a, b) : (a: GroupStat, b: GroupStat) => pos(a, b) || dist(a, b);
   return [...groups].sort((a, b) => primary(a, b) || b.pairs - a.pairs || a.key.localeCompare(b.key));
 }
 
@@ -150,6 +222,8 @@ export function modelWeaknesses(
     const score = (x: { value: number }) => sign * x.value;
     const rank = 1 + field.filter((o) => score(o) > score(own)).length;
     const best = field.reduce((a, b) => (score(b) > score(a) ? b : a));
+    const others = field.filter((o) => o.key !== key);
+    const bestOther = others.reduce((a, b) => (score(b) > score(a) ? b : a));
     pairs.push({
       dataset: own.row.dataset,
       task: own.row.task,
@@ -159,6 +233,8 @@ export function modelWeaknesses(
       value: own.value,
       best: { key: best.key, model: best.row.model, source: best.row.source, value: best.value },
       gap: Math.max(0, score(best) - score(own)),
+      margin: score(own) - score(bestOther),
+      rival: { key: bestOther.key, model: bestOther.row.model, source: bestOther.row.source, value: bestOther.value },
       row: own.row,
     });
   }
@@ -173,5 +249,11 @@ export function modelWeaknesses(
     alone,
     byFamily: groupBy(pairs, (p) => taskFamily(p.task)),
     byDataset: groupBy(pairs, (p) => p.dataset),
+    byHorizon: (() => {
+      const order = new Map(pairs.map((p) => [taskHorizon(p.task).bin, taskHorizon(p.task).order]));
+      return groupBy(pairs, (p) => taskHorizon(p.task).bin)
+        .map((g) => ({ ...g, order: order.get(g.key) }))
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    })(),
   };
 }

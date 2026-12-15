@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResultRow } from "./types";
-import { modelWeaknesses, sortGroups, sortPairs, taskFamily, weakEntries } from "./weaknesses";
+import { HORIZON_ORDER, modelWeaknesses, sortGroups, sortPairs, taskFamily, taskHorizon, weakEntries } from "./weaknesses";
 
 const W = "subjects_equally_weighted";
 const M = "roc_auc_score";
@@ -107,8 +107,8 @@ describe("modelWeaknesses", () => {
     ]);
     // A group with a smaller mean position but bigger gap moves up when sorting by gap.
     const groups = [
-      { key: "near-last", pairs: 3, meanPosition: 0.9, last: 2, meanGap: 0.02 },
-      { key: "far-behind", pairs: 3, meanPosition: 0.6, last: 0, meanGap: 0.2 },
+      { key: "near-last", pairs: 3, meanPosition: 0.9, last: 2, first: 0, meanGap: 0.02, meanMargin: -0.02 },
+      { key: "far-behind", pairs: 3, meanPosition: 0.6, last: 0, first: 0, meanGap: 0.2, meanMargin: -0.2 },
     ];
     expect(sortGroups(groups, "position").map((g) => g.key)).toEqual(["near-last", "far-behind"]);
     expect(sortGroups(groups, "gap").map((g) => g.key)).toEqual(["far-behind", "near-last"]);
@@ -144,5 +144,54 @@ describe("weaknesses with results on a subset of the held-out split", () => {
     const ap = rows.map((r) => ({ ...r, metrics: { [W]: { [AP]: r.metrics[W][M] } } }));
     expect(d2(modelWeaknesses(ap, W, AP, "m"))).toMatchObject({ rank: 2, field: 2, best: { key: "a", value: 0.9 } });
     expect(weakEntries([{ ...row("g", "D1", "t", null, { subset: SUBSET }), metrics: { [W]: { [AP]: 0.9 } } }], W, AP)).toEqual([]);
+  });
+});
+
+describe("taskHorizon", () => {
+  it("reads the horizon from task names", () => {
+    const h = (t: string) => {
+      const x = taskHorizon(t);
+      return x.days ?? x.bin;
+    };
+    expect(h("disease_progression/stroke_mortality_1095d")).toBe(1095);
+    expect(h("disease_progression/heart_failure_to_acute_kidney_failure_1y")).toBe(365);
+    expect(h("new_diagnosis/after_discharge_30d_blackout/lung_cancer_2190d")).toBe(2190);
+    expect(h("new_diagnosis/after_discharge/steatotic_liver_disease_1y_with_2y_history")).toBe(365);
+    expect(h("mortality/fixed_horizon/28d_after_first_24h_of_icu")).toBe(28);
+    expect(h("readmission/hospital/30d_after_chronic_kidney_disease_stay")).toBe(30);
+    expect(h("icu_transfer/next_24h/first_24h")).toBe(1);
+    expect(h("abnormal_lab/vital/hypotension/within_24h_after_first_surgery")).toBe(1);
+    expect(h("length_of_stay/hospital/shorter_than_7d_after_24h")).toBe(7);
+    expect(h("mortality/decompensation/icu_hourly_24h")).toBe(1);
+    expect(h("mortality/in_icu/first_24h_gap_4h")).toBe("until discharge");
+    expect(h("mortality/in_hospital/first_48h")).toBe("until discharge");
+    expect(h("abnormal_lab/cbc/anemia/until_discharge_after_24h")).toBe("until discharge");
+    expect(h("readmission/icu/same_hospital_stay")).toBe("until discharge");
+    expect(h("abnormal_lab/blood_chemistry/hyperkalemia/next_result_severe")).toBe("next lab result");
+    expect(h("abnormal_lab/cbc/anemia/first_24h")).toBe("other");
+    expect(h("new_diagnosis/sliding_monthly/end_stage_renal_disease")).toBe("other");
+    expect(taskHorizon("readmission/hospital/30d").bin).toBe("8–32 days");
+    expect(HORIZON_ORDER.indexOf(taskHorizon("x/y_1095d").bin)).toBeLessThan(HORIZON_ORDER.indexOf("until discharge"));
+  });
+});
+
+describe("strengths", () => {
+  it("orders best first, by position or by lead over the best other model", () => {
+    const w = modelWeaknesses(ROWS, W, M, "m")!;
+    const best = w.pairs.find((p) => p.dataset === "D1" && p.task.startsWith("abnormal"))!;
+    expect(best.margin).toBeCloseTo(0.1); // 0.9 vs a's 0.8
+    expect(w.pairs.find((p) => p.dataset === "D2" && p.task.startsWith("mortality"))!.margin).toBeCloseTo(-0.4);
+    expect(sortPairs(w.pairs, "position", "strong")[0]).toBe(best);
+    expect(sortPairs(w.pairs, "gap", "strong").map((p) => +p.margin.toFixed(2))).toEqual([0.1, -0.05, -0.2, -0.4]);
+    expect(sortGroups(w.byFamily, "position", "strong")[0].key).toBe("abnormal_lab/cbc");
+    expect(w.byFamily.find((g) => g.key === "abnormal_lab/cbc")!.first).toBe(1);
+  });
+
+  it("summarises by horizon, shortest first", () => {
+    const w = modelWeaknesses(ROWS, W, M, "m")!;
+    expect(w.byHorizon.map((g) => [g.key, g.pairs])).toEqual([
+      ["until discharge", 2],
+      ["other", 2],
+    ]);
   });
 });
