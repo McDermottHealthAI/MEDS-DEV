@@ -1135,3 +1135,19 @@ html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .cohort-findings--error .cohort-findings__note { color: var(--ifm-color-danger-darkest); }
 [data-theme="dark"] .cohort-findings--error .cohort-findings__note { color: var(--ifm-color-danger-lightest); }
 .cohort-check p { margin-bottom: 0.4rem; }
+
+/* Phones and narrow windows: the navbar links move into a menu (Infima hides them below 997px). */
+.navbar__toggle { color: var(--ifm-navbar-link-color); }
+.mobile-menu__backdrop { position: fixed; inset: var(--ifm-navbar-height) 0 0 0; background: rgb(0 0 0 / 0.3); z-index: 199; }
+.mobile-menu { position: absolute; top: var(--ifm-navbar-height); left: 0; right: 0; max-height: calc(100vh - var(--ifm-navbar-height)); overflow-y: auto; background: var(--ifm-navbar-background-color, var(--surface)); border-bottom: 1px solid var(--border); box-shadow: var(--ifm-global-shadow-md); padding: 0.5rem 1rem 1rem; z-index: 200; }
+.mobile-menu .menu__link { color: var(--ifm-font-color-base); }
+.mobile-menu__external { border-top: 1px solid var(--border); margin-top: 0.5rem; padding-top: 0.5rem; }
+@media (min-width: 997px) { .mobile-menu, .mobile-menu__backdrop { display: none; } }
+/* The leaderboard's view tabs wrap instead of widening the page. */
+.lb-views { flex-wrap: wrap; gap: 0.25rem; }
+/* Narrow screens: nothing widens the page past the screen. */
+.ds-measures { flex-wrap: wrap; }
+summary code { overflow-wrap: anywhere; }
+.papers .work-card__places { display: block; max-width: 100%; overflow-x: auto; }
+.work-card > summary { grid-template-columns: 1rem minmax(0, 1fr) auto; }
+.work-line { overflow-wrap: anywhere; }
