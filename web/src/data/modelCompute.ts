@@ -8,6 +8,7 @@
  * dataset (e.g. pretraining re-run between submissions) are all kept, newest first.
  */
 import { median } from "./cost";
+import { entryKey } from "./leaderboard";
 import { comparePrecedence, newest } from "./recency";
 import type { ComputeJob, ResultRow } from "./types";
 
@@ -129,4 +130,60 @@ export function modelCompute(rows: readonly ResultRow[], model: string): Dataset
     });
   }
   return out.sort((a, b) => b.tasks.length - a.tasks.length || a.dataset.localeCompare(b.dataset));
+}
+
+export interface EntryCompute {
+  /** `entryKey`: pending and local results apart from accepted ones. */
+  key: string;
+  model: string;
+  row: ResultRow;
+  run?: ComputeJob;
+  /** The model's pretraining (shared) job on this dataset, as this result records it. */
+  shared?: ComputeJob;
+  hardware?: string;
+  failed: boolean;
+  subset: boolean;
+}
+
+export interface TaskDatasetCompute {
+  dataset: string;
+  /** Fastest run first; entries without a run time last. */
+  entries: EntryCompute[];
+}
+
+/**
+ * One task's compute per dataset and model: for each (dataset, entry) the newest result with a compute block
+ * (as in `modelCompute`), its run job and the model's pretraining job there. Datasets with the most entries first.
+ */
+export function taskCompute(rows: readonly ResultRow[], task: string): TaskDatasetCompute[] {
+  const byDataset = new Map<string, Map<string, ResultRow[]>>();
+  for (const r of rows) {
+    if (r.task !== task || !r.compute) continue;
+    const entries = byDataset.get(r.dataset) ?? new Map<string, ResultRow[]>();
+    const k = entryKey(r);
+    entries.set(k, [...(entries.get(k) ?? []), r]);
+    byDataset.set(r.dataset, entries);
+  }
+  return [...byDataset]
+    .map(([dataset, entries]) => ({
+      dataset,
+      entries: [...entries]
+        .map(([key, rs]) => {
+          const row = newest(rs) as ResultRow;
+          const run = row.compute?.run;
+          const shared = row.compute?.shared;
+          return {
+            key,
+            model: row.model,
+            row,
+            run,
+            shared,
+            hardware: hardwareLabel(run) ?? hardwareLabel(shared),
+            failed: !!(row.status?.failed || row.status?.unsupported),
+            subset: !!row.subset,
+          };
+        })
+        .sort((a, b) => (a.run?.wallSeconds ?? Infinity) - (b.run?.wallSeconds ?? Infinity) || a.key.localeCompare(b.key)),
+    }))
+    .sort((a, b) => b.entries.length - a.entries.length || a.dataset.localeCompare(b.dataset));
 }

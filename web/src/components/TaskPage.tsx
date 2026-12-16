@@ -23,6 +23,7 @@ import { EditLink, ViewLink } from "./FileLinks";
 import { ReadmeDetails } from "./Markdown";
 import { Refs, plain, taskLabel, useEntities } from "./EntityPages";
 import { ModelPill } from "./ModelPill";
+import { TaskCompute } from "./TaskCompute";
 
 type Loaded = { state: "idle" | "loading" } | { state: "ok"; text: string } | { state: "error"; error: string };
 
@@ -373,6 +374,7 @@ export function TaskPage({
         )}
       </section>
 
+      <TaskCompute rows={rows} task={task} colors={colors} onSelect={onOpenResult} />
       <TaskCohorts task={task} cfg={cfg} registry={registry} rows={rows} onOpenResult={onOpenResult} />
 
       {info.registered && <FigureSection task={task} cfg={cfg} fetchText={fetchText} config={config} />}
