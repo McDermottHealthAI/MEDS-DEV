@@ -12,6 +12,8 @@ import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
 import { ModelPage } from "./components/ModelPage";
 import { ModelLabelContext, ModelLinkContext } from "./components/ModelPill";
+import { CohortCountsContext } from "./components/Positives";
+import { allHostedCohorts, cohortCountsFor } from "./data/cohortStats";
 import { DEFAULT_DECIMALS, Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { ModelRanking } from "./components/ModelRanking";
 import { PairwiseView } from "./components/PairwiseView";
@@ -202,6 +204,11 @@ export function App() {
   }, []);
   // Each model's display name from MEDS-DEV (its key until the manifest loads, or when it has none).
   const modelLabel = useMemo(() => modelLabeler(data?.registry.raw?.models), [data]);
+  // Hosted cohort counts per (dataset, task), for the positives shown next to task names.
+  const cohortCounts = useMemo(() => {
+    const hosted = allHostedCohorts(data?.registry.raw?.tasks);
+    return (dataset: string, task: string) => cohortCountsFor(hosted, dataset, task);
+  }, [data]);
 
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
   const datasets = useMemo(() => datasetsOf(rows), [rows]);
@@ -343,6 +350,7 @@ export function App() {
       )}
 
       <ModelLinkContext.Provider value={openModel}>
+      <CohortCountsContext.Provider value={cohortCounts}>
       <MarkdownContext.Provider value={markdownSite}>
       <LiteratureProvider registry={data?.registry} curated={CURATED.curated} live={cfg.literatureLive}>
       <div className="site-main">
@@ -724,6 +732,7 @@ export function App() {
       </div>
       </LiteratureProvider>
       </MarkdownContext.Provider>
+      </CohortCountsContext.Provider>
       </ModelLinkContext.Provider>
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} cfg={cfg} registry={data?.registry} onClose={() => setSelected(null)} onOpenTask={openTask} />}

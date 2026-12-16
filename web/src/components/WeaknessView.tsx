@@ -18,6 +18,7 @@ import {
 } from "../data/weaknesses";
 import { useQueryState } from "../queryState";
 import { SourceBadge, StatusBadge } from "./Badges";
+import { Positives } from "./Positives";
 import { CHANCE_AUROC, isAuroc, noMetricsReason } from "../data/leaderboard";
 import { TableFlow } from "./Leaderboard";
 import { ModelPill, useModelLabel } from "./ModelPill";
@@ -521,6 +522,7 @@ export function WeaknessView({
                       >
                         <code>{p.task}</code>
                       </button>
+                      <Positives dataset={p.dataset} task={p.task} />
                       {noMetricsReason(p.row) && (
                         <>
                           {" "}

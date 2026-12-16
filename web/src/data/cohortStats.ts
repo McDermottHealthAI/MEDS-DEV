@@ -332,3 +332,13 @@ export function cohortCheckFor(raw: unknown, dataset: string, hosted: HostedCoho
 /** Formats a count, or says it is withheld. */
 export const fmtCount = (n: number | undefined): string => (n === undefined ? "—" : n.toLocaleString("en-US"));
 export const fmtPrevalence = (p: number | undefined): string => (p === undefined ? "—" : pct(p));
+
+/**
+ * The headline counts MEDS-DEV hosts for `task` on `dataset` (whole cohort, all splits), from
+ * `allHostedCohorts`; undefined when no file is hosted. With several dataset versions, a fresh file wins,
+ * then the first listed.
+ */
+export function cohortCountsFor(hosted: ReadonlyMap<string, HostedCohort[]>, dataset: string, task: string): CohortCell | undefined {
+  const files = (hosted.get(task) ?? []).filter((h) => h.dataset === dataset);
+  return (files.find((h) => h.status === "fresh") ?? files[0])?.counts;
+}
