@@ -223,7 +223,7 @@ export function CohortView({ hosted, cfg }: { hosted: HostedCohort; cfg: DataCon
         <CohortBars title={`Age at prediction${s.age?.topCodedAt ? ` (top-coded at ${s.age.topCodedAt})` : ""}`} table={s.age} unit={{ one: "age bin", many: "age bins" }} withOutcome />
         <CohortBars title="Sex" table={s.sex} unit={{ one: "category", many: "categories" }} withOutcome />
         {!yearsShifted(s.years) && (
-          <CohortBars title="Prediction year (as recorded; may be date-shifted)" table={s.years} unit={{ one: "year", many: "years" }} withOutcome />
+          <CohortBars title="Prediction year" table={s.years} unit={{ one: "year", many: "years" }} withOutcome />
         )}
       </div>
       <p className="muted small">

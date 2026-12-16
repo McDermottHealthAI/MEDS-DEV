@@ -345,7 +345,8 @@ export function cohortCountsFor(hosted: ReadonlyMap<string, HostedCohort[]>, dat
 
 /**
  * Whether a cohort's prediction years show its dates are shifted: some year is after `currentYear` (MIMIC-IV, for
- * example, moves its dates to 2100–2200). Such years carry no calendar meaning, so the year chart is not shown.
+ * example, moves its dates to 2100–2200). Such years carry no calendar meaning, so the year chart is not shown;
+ * when it is shown, the years are taken as calendar years.
  */
 export function yearsShifted(years: CohortTable | null, currentYear = new Date().getFullYear()): boolean {
   return !!years?.cells.some(({ key }) => /^\d{4}$/.test(key) && Number(key) > currentYear);
