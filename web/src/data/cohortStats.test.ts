@@ -11,6 +11,7 @@ import {
   parseCohortBlock,
   parseCohortStats,
   safeVersion,
+  yearsShifted,
   type CohortBlock,
 } from "./cohortStats";
 
@@ -218,5 +219,18 @@ describe("fixtures", () => {
       const stats = parseCohortStats(await fetch(cohortFileUrl(cfg.repo, h.path), () => {}));
       expect([stats.dataset, stats.datasetVersion]).toEqual([h.dataset, h.datasetVersion]);
     }
+  });
+});
+
+describe("yearsShifted", () => {
+  const years = (...keys: string[]) => ({ cells: keys.map((key) => ({ key, cell: {} })), suppressed: 0 });
+  it("is true when a prediction year is after the current one (date-shifted data)", () => {
+    expect(yearsShifted(years("2148", "2150"), 2026)).toBe(true);
+    expect(yearsShifted(years("2019", "2027"), 2026)).toBe(true);
+  });
+  it("is false for plausible years, no years, or no table", () => {
+    expect(yearsShifted(years("1998", "2026"), 2026)).toBe(false);
+    expect(yearsShifted(years(), 2026)).toBe(false);
+    expect(yearsShifted(null, 2026)).toBe(false);
   });
 });
