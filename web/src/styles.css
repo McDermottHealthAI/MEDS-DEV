@@ -1151,3 +1151,6 @@ summary code { overflow-wrap: anywhere; }
 .papers .work-card__places { display: block; max-width: 100%; overflow-x: auto; }
 .work-card > summary { grid-template-columns: 1rem minmax(0, 1fr) auto; }
 .work-line { overflow-wrap: anywhere; }
+/* Positives in a task's cohort, next to its name (Positives.tsx). */
+.npos { margin-left: 0.35rem; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.npos--few { color: var(--ifm-color-warning-darkest, #8a6d00); }

@@ -4,6 +4,7 @@ import mimic from "../fixtures/cohort_stats_mimic_iv_demo.json";
 import {
   allHostedCohorts,
   cohortCheckFor,
+  cohortCountsFor,
   cohortFileUrl,
   compareCohortBlock,
   hostedCohorts,
@@ -98,6 +99,31 @@ describe("hostedCohorts", () => {
   });
   it("lists every task that has some", () => {
     expect([...allHostedCohorts(manifest).keys()]).toEqual(["mortality/in_hospital/first_24h_of_icu"]);
+  });});
+
+describe("cohortCountsFor", () => {
+  const entry = (dataset: string, version: string, status: string, n: number) => ({
+    dataset,
+    dataset_version: version,
+    path: `cohort_stats/${dataset}/${version}/t.json`,
+    counts: { n_samples: n * 10, n_positive: n, prevalence: 0.1 },
+    status,
+  });
+  const hosted = allHostedCohorts({
+    t: {
+      data: {
+        cohort_stats: [entry("D", "1", "stale", 5), entry("D", "2", "fresh", 7), entry("E", "1", "unknown", 3), { dataset: "S", path: "p", counts: { n_samples: 40, outcome_suppressed: true } }],
+      },
+    },
+  });
+  it("gives a dataset's counts for a task, a fresh file first", () => {
+    expect(cohortCountsFor(hosted, "D", "t")).toEqual({ nSamples: 70, nPositive: 7, prevalence: 0.1 });
+    expect(cohortCountsFor(hosted, "E", "t")?.nPositive).toBe(3);
+    expect(cohortCountsFor(hosted, "S", "t")).toEqual({ nSamples: 40, outcomeSuppressed: true });
+  });
+  it("has none for a dataset or task without a hosted file", () => {
+    expect(cohortCountsFor(hosted, "X", "t")).toBeUndefined();
+    expect(cohortCountsFor(hosted, "D", "other")).toBeUndefined();
   });
 });
 

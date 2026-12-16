@@ -7,6 +7,7 @@ import { categoryLabel } from "../data/overview";
 import { viewHref } from "../queryState";
 import type { Spread } from "../data/spread";
 import { taskLabel } from "../data/tasks";
+import { Positives } from "./Positives";
 import type { ResultRow } from "../data/types";
 import { AskMedsBadge, MetricValue, SourceBadge, SubsetLegend, fmt } from "./Badges";
 import { ModelPill, useModelLabel } from "./ModelPill";
@@ -219,6 +220,8 @@ export function Leaderboard({
     () => new Map(matrix.rowKeys.map((rk) => [rk, new Set(matrix.entries.flatMap((e) => e.cells.get(rk)?.parts.map((p) => p.unit) ?? [])).size])),
     [matrix],
   );
+  /** The one unit (dataset or task) behind a row that has a single one. */
+  const onlyUnit = (rk: string) => matrix.entries.flatMap((e) => e.cells.get(rk)?.parts.map((p) => p.unit) ?? [])[0];
   const openable = matrix.rowKeys.filter((rk) => (unitCount.get(rk) ?? 0) > 1);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (rk: string) =>
@@ -313,9 +316,13 @@ export function Leaderboard({
                         <span className="row-toggle row-toggle--none" aria-hidden />
                       )}
                       {byTask ? (
-                        <PageLink href={viewHref({ view: "task", task: rk })} title={`${rk}: open the task's page`} onOpen={() => onOpenTask(rk)}>
-                          {taskLabel(rk)}
-                        </PageLink>
+                        <>
+                          <PageLink href={viewHref({ view: "task", task: rk })} title={`${rk}: open the task's page`} onOpen={() => onOpenTask(rk)}>
+                            {taskLabel(rk)}
+                          </PageLink>
+                          {/* A row on one dataset: that dataset's positives (several datasets: on their own lines). */}
+                          {(unitCount.get(rk) ?? 0) === 1 && <Positives dataset={onlyUnit(rk) ?? ""} task={rk} />}
+                        </>
                       ) : (
                         <PageLink href={viewHref({ view: "dataset", dataset: rk })} title={`Open ${rk}'s page`} onOpen={() => onOpenDataset(rk)}>
                           {rk}
@@ -372,13 +379,19 @@ export function Leaderboard({
                       <tr key={`${rk}\u0000${line.unit}`} className="unit-row">
                         <th className="sticky task-name" scope="row">
                           {byTask ? (
-                            <PageLink href={viewHref({ view: "dataset", dataset: line.unit })} title={`Open ${line.unit}'s page`} onOpen={() => onOpenDataset(line.unit)}>
-                              {line.unit}
-                            </PageLink>
+                            <>
+                              <PageLink href={viewHref({ view: "dataset", dataset: line.unit })} title={`Open ${line.unit}'s page`} onOpen={() => onOpenDataset(line.unit)}>
+                                {line.unit}
+                              </PageLink>
+                              <Positives dataset={line.unit} task={rk} />
+                            </>
                           ) : (
-                            <PageLink href={viewHref({ view: "task", task: line.unit })} title={`${line.unit}: open the task's page`} onOpen={() => onOpenTask(line.unit)}>
-                              {taskLabel(line.unit)}
-                            </PageLink>
+                            <>
+                              <PageLink href={viewHref({ view: "task", task: line.unit })} title={`${line.unit}: open the task's page`} onOpen={() => onOpenTask(line.unit)}>
+                                {taskLabel(line.unit)}
+                              </PageLink>
+                              <Positives dataset={rk} task={line.unit} />
+                            </>
                           )}
                         </th>
                         {entries.map((e) => {
