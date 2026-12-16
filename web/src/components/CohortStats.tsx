@@ -16,6 +16,7 @@ import {
   type CohortTable,
   type HostedCohort,
   type Quantiles,
+  yearsShifted,
 } from "../data/cohortStats";
 import type { DataConfig } from "../data/config";
 import type { Registry, ResultRow } from "../data/types";
@@ -221,7 +222,9 @@ export function CohortView({ hosted, cfg }: { hosted: HostedCohort; cfg: DataCon
       <div className="cohort-charts">
         <CohortBars title={`Age at prediction${s.age?.topCodedAt ? ` (top-coded at ${s.age.topCodedAt})` : ""}`} table={s.age} unit={{ one: "age bin", many: "age bins" }} withOutcome />
         <CohortBars title="Sex" table={s.sex} unit={{ one: "category", many: "categories" }} withOutcome />
-        <CohortBars title="Prediction year (as recorded; may be date-shifted)" table={s.years} unit={{ one: "year", many: "years" }} withOutcome />
+        {!yearsShifted(s.years) && (
+          <CohortBars title="Prediction year (as recorded; may be date-shifted)" table={s.years} unit={{ one: "year", many: "years" }} withOutcome />
+        )}
       </div>
       <p className="muted small">
         Aggregates only, from <code>meds_summary_stats</code> {s.toolVersion ?? ""}
