@@ -54,13 +54,25 @@ export function FreshnessBadge({ status }: { status: CohortFreshness }) {
 
 const withheld = <span className="muted">withheld</span>;
 
-function Tile({ value, label, sub }: { value: React.ReactNode; label: string; sub?: string }) {
+/** The whole cohort's headline numbers, one per row, with a qualifier (IQR, subject prevalence) in a lighter column. */
+function SummaryTable({ rows }: { rows: [string, React.ReactNode, string | undefined][] }) {
   return (
-    <div className="cohort-tile">
-      <div className="cohort-tile__value">{value}</div>
-      <div className="cohort-tile__label">{label}</div>
-      {sub && <div className="cohort-tile__sub">{sub}</div>}
-    </div>
+    <table className="cohort-summary">
+      <thead>
+        <tr>
+          <th colSpan={3}>Whole cohort</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([label, value, sub]) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            <td className="num">{value}</td>
+            <td className="muted">{sub}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -137,14 +149,14 @@ function CohortBars({ title, table, unit, withOutcome }: { title: string; table:
 function SplitTable({ table }: { table: CohortTable | null }) {
   if (!table) return null;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll cohort-splits-wrap">
       <table className="cohort-splits">
         <thead>
           <tr>
             <th>Split</th>
             <th className="num">Samples</th>
             <th className="num">Subjects</th>
-            <th className="num">Positive</th>
+            <th className="num">Positives</th>
             <th className="num">Prevalence</th>
           </tr>
         </thead>
@@ -193,15 +205,19 @@ export function CohortView({ hosted, cfg }: { hosted: HostedCohort; cfg: DataCon
   const outcomeOff = c.outcomeSuppressed || c.prevalence === undefined;
   return (
     <div className="cohort-view">
-      <div className="cohort-tiles">
-        <Tile value={fmtCount(c.nSamples)} label="prediction samples" />
-        <Tile value={fmtCount(c.nSubjects)} label="subjects" />
-        <Tile value={outcomeOff ? withheld : fmtCount(c.nPositive)} label="positive labels" />
-        <Tile value={outcomeOff ? withheld : fmtPrevalence(c.prevalence)} label="prevalence" sub={c.subjectPrevalence !== undefined ? `${fmtPrevalence(c.subjectPrevalence)} of subjects` : undefined} />
-        <Tile value={fmtNum(age.p50) ?? withheld} label="median age" sub={iqr(age, (x) => fmtNum(x))} />
-        <Tile value={fmtDays(hist.p50) ?? withheld} label="median history before prediction" sub={iqr(hist, fmtDays)} />
+      <div className="cohort-tables">
+        <SummaryTable
+          rows={[
+            ["Prediction samples", fmtCount(c.nSamples), undefined],
+            ["Subjects", fmtCount(c.nSubjects), undefined],
+            ["Positive labels", outcomeOff ? withheld : fmtCount(c.nPositive), undefined],
+            ["Prevalence", outcomeOff ? withheld : fmtPrevalence(c.prevalence), c.subjectPrevalence !== undefined ? `${fmtPrevalence(c.subjectPrevalence)} of subjects` : undefined],
+            ["Median age", fmtNum(age.p50) ?? withheld, iqr(age, (x) => fmtNum(x))],
+            ["Median history before prediction", fmtDays(hist.p50) ?? withheld, iqr(hist, fmtDays)],
+          ]}
+        />
+        <SplitTable table={s.splits} />
       </div>
-      <SplitTable table={s.splits} />
       <div className="cohort-charts">
         <CohortBars title={`Age at prediction${s.age?.topCodedAt ? ` (top-coded at ${s.age.topCodedAt})` : ""}`} table={s.age} unit={{ one: "age bin", many: "age bins" }} withOutcome />
         <CohortBars title="Sex" table={s.sex} unit={{ one: "category", many: "categories" }} withOutcome />
