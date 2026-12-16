@@ -74,13 +74,14 @@ Ask-MEDS "Submit to the MEDS-DEV leaderboard"     anyone else
 
 Other files from MEDS-DEV's `_web` branch (same base URL, `raw.githubusercontent.com/<repo>/<ref>/`):
 
-| File                                    | Used by                                                    | Loaded                    |
-| --------------------------------------- | ---------------------------------------------------------- | ------------------------- |
-| `entities/{datasets,tasks,models}.json` | registry, entity pages, their READMEs                      | on page load              |
-| `entities/docs.json`                    | Docs view; links between READMEs and docs pages            | when Markdown first shows |
-| `entities/api.json`                     | API view                                                   | when the API view opens   |
-| `task_figures/<task>/*`                 | task pages (Taskviz figure, windows and predicates tables) | when a task page opens    |
-| `results/all_results.json`              | accepted results (above)                                   | on page load              |
+| File                                      | Used by                                                    | Loaded                    |
+| ----------------------------------------- | ---------------------------------------------------------- | ------------------------- |
+| `entities/{datasets,tasks,models}.json`   | registry, entity pages, their READMEs                      | on page load              |
+| `entities/docs.json`                      | Docs view; links between READMEs and docs pages            | when Markdown first shows |
+| `entities/api.json`                       | API view                                                   | when the API view opens   |
+| `task_figures/<task>/*`                   | task pages (Taskviz figure, windows and predicates tables) | when a task page opens    |
+| `entities/tasks.json` `data.cohort_stats` | task pages' Cohort section, dataset pages' Task cohorts    | on page load              |
+| `results/all_results.json`                | accepted results (above)                                   | on page load              |
 
 A missing `docs.json` or `api.json` (HTTP 404, until MEDS-DEV publishes it) only puts a one-line note in its own
 view; the rest of the site is unaffected.
@@ -138,6 +139,31 @@ npm run dev   # http://localhost:5173
 npm test      # unit tests (vitest)
 npm run build # typecheck + production build into web/dist
 ```
+
+## Task cohorts
+
+MEDS-DEV hosts a privacy-protected stats file for some tasks on some dataset versions
+([`cohort_stats/<dataset>/<dataset_version>/<task>.json`](https://github.com/Medical-Event-Data-Standard/MEDS-DEV/tree/main/cohort_stats),
+written by `meds_summary_stats`; counts rounded, small cells withheld). `meds-dev-collate-entities` lists each task's
+files in `tasks.json` (`data.cohort_stats`: dataset, dataset version, path, headline counts and freshness). The site
+reads that list and the files themselves from MEDS-DEV's `main` ([`web/src/data/cohortStats.ts`](web/src/data/cohortStats.ts),
+[`web/src/components/CohortStats.tsx`](web/src/components/CohortStats.tsx)):
+
+- **Task pages** have a *Cohort* section, one tab per hosted file, laid out as Ask-MEDS shows a cohort: samples,
+    subjects, positives, prevalence, median age and history; the splits; and age, sex and year bars with the positive
+    samples inside. Withheld cells say so. A badge says whether the file was extracted with the task's current YAML.
+- **Results checks.** A result packaged with `labels_dir` and `dataset_dir` carries a cohort block (`cohort_stats`).
+    MEDS-DEV compares it with the file of its dataset version when the submission is processed and rejects a mismatch.
+    The site repeats that comparison, mirroring the paths a block holds of `meds_summary_stats`'s `cohort` policy
+    (counts 1%, prevalence 1 point, other counts 5%, the same task digest), so a pending submission shows why it would be
+    rejected and an accepted one shows if its file was regenerated since. It is in the result drawer and, per task,
+    under *Results checked against a hosted cohort*. A result without a block is *not checked*; a block whose dataset
+    version has no file says so.
+- **Dataset pages** list the dataset's task cohorts (from `tasks.json` alone; no file is fetched).
+
+Until MEDS-DEV publishes `data.cohort_stats`, the sections say no file is hosted. `?data=fixtures&pending=1` shows them
+with MEDS-DEV's two demo files (`mortality/in_icu/first_24h` on the MIMIC-IV demo, nearly all withheld, and
+`mortality/in_hospital/first_24h_of_icu` on the eICU demo) and two synthetic pending blocks.
 
 ## Ask-MEDS links (placeholders)
 

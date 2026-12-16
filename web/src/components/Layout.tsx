@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
 import type { SourceStatus } from "../data/types";
 import { navigateTo, viewHref } from "../queryState";
@@ -70,16 +70,44 @@ export function Navbar({
   repo: string;
 }) {
   const href = (p: Page) => viewHref({ view: p === "home" ? undefined : p });
+  // Below Infima's 997px breakpoint the navbar links are hidden: a menu button opens them in a panel.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [menuOpen]);
+  const go = (p: Page) => {
+    setMenuOpen(false);
+    onNavigate(p);
+  };
   return (
     <nav className="navbar navbar--fixed-top shadow--lw" aria-label="Main">
       <div className="navbar__inner">
         <div className="navbar__items">
+          <button
+            className="navbar__toggle clean-btn"
+            type="button"
+            aria-label={menuOpen ? "Close the menu" : "Open the menu"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            <svg width="26" height="26" viewBox="0 0 30 30" aria-hidden>
+              {menuOpen ? (
+                <path stroke="currentColor" strokeLinecap="round" strokeWidth="2" d="M8 8l14 14M22 8L8 22" />
+              ) : (
+                <path stroke="currentColor" strokeLinecap="round" strokeMiterlimit="10" strokeWidth="2" d="M4 7h22M4 15h22M4 23h22" />
+              )}
+            </svg>
+          </button>
           <a
             className="navbar__brand"
             href={href("home")}
             onClick={(e) => {
               e.preventDefault();
-              onNavigate("home");
+              go("home");
             }}
           >
             <div className="navbar__logo">
@@ -115,6 +143,47 @@ export function Navbar({
           </External>
         </div>
       </div>
+      {menuOpen && (
+        <>
+          <div className="mobile-menu__backdrop" onClick={() => setMenuOpen(false)} aria-hidden />
+          <div id="mobile-menu" className="mobile-menu">
+            <ul className="menu__list">
+              {PAGES.map(([p, label]) => (
+                <li key={p} className="menu__list-item">
+                  <a
+                    href={href(p)}
+                    className={`menu__link${p === page ? " menu__link--active" : ""}`}
+                    aria-current={p === page ? "page" : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      go(p);
+                    }}
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <ul className="menu__list mobile-menu__external">
+              <li className="menu__list-item">
+                <AskMedsLink href={ASK_MEDS.home} className="menu__link">
+                  Ask-MEDS
+                </AskMedsLink>
+              </li>
+              <li className="menu__list-item">
+                <External href={`https://github.com/${repo}`} className="menu__link">
+                  MEDS-DEV GitHub
+                </External>
+              </li>
+              <li className="menu__list-item">
+                <External href="https://github.com/McDermottHealthAI/MEDS-DEV-Website" className="menu__link">
+                  Website GitHub
+                </External>
+              </li>
+            </ul>
+          </div>
+        </>
+      )}
     </nav>
   );
 }

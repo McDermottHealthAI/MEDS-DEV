@@ -24,7 +24,7 @@ export function TaskCompute({
   rows: ResultRow[];
   task: string;
   colors: Map<string, string>;
-  onSelect: (row: ResultRow) => void;
+  onSelect?: (row: ResultRow) => void;
 }) {
   const data = useMemo(() => taskCompute(rows, task), [rows, task]);
   if (!data.length) return null;
@@ -75,7 +75,7 @@ export function TaskCompute({
                 {d.entries.map((e) => {
                   const v = metricValue(e.row, DEFAULT_WEIGHTING, DEFAULT_METRIC);
                   return (
-                    <tr key={e.key} className="mc-row" tabIndex={0} onClick={() => onSelect(e.row)} onKeyDown={(k) => k.key === "Enter" && onSelect(e.row)} title="Open this result">
+                    <tr key={e.key} className="mc-row" tabIndex={0} onClick={() => onSelect?.(e.row)} onKeyDown={(k) => k.key === "Enter" && onSelect?.(e.row)} title="Open this result">
                       <td>
                         <ModelPill name={e.model} color={colors.get(e.model)} />
                         {e.row.source !== "accepted" && (
