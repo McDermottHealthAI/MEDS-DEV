@@ -394,7 +394,7 @@ function SubmitBuilder() {
         </label>
         <label className="field contribute__notes">
           <span className="field__label">Notes for reviewers</span>
-          <input value={notes} placeholder="e.g. 1× A100 80GB, seed 0" onChange={(e) => setNotes(e.target.value)} />
+          <input value={notes} maxLength={280} placeholder="e.g. 1× A100 80GB, seed 0" onChange={(e) => setNotes(e.target.value)} />
         </label>
         <label className="contribute__check">
           <input type="checkbox" checked={yes} onChange={(e) => setYes(e.target.checked)} /> Open them for real (<code>--yes</code>); without it, a dry run

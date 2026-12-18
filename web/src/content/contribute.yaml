@@ -200,14 +200,17 @@ steps:
   - id: submit
     title: Submit with meds-dev-submit
     body: |
-      `meds-dev-submit` takes your packed result files and does the rest:
+      `meds-dev-submit` takes your packed result files, or the folders holding
+      them, and does the rest:
 
-      1. **Checks** each result: the format, and that its dataset, task and model exist and that the task
-         supports the dataset.
+      1. **Checks** every result: the format, that its dataset, task and model exist, and that the task supports
+         the dataset. If any file fails, nothing is submitted.
       2. **Opens the model pull request** if the model is not in MEDS-DEV yet (from `--model-dir`), or links the
-         one already open.
-      3. **Opens one result issue per result**, in the format the upload workflow reads, skipping results already
-         submitted. A maintainer accepts them once the model is merged.
+         one already open. Results for a model that is not merged yet are held: run the command again once the
+         pull request is merged.
+      3. **Opens the result issues** in the format the upload workflow reads: one issue per model (batches of up
+         to 100 results), or one per result with `--one-issue-per-result`. Results already submitted are skipped
+         unless `--force`.
 
       By default it only prints what it would do; add `--yes` to do it. It uses the GitHub CLI (`gh`), logged in
       as you.
@@ -216,7 +219,8 @@ steps:
       kind: note
       text: |
         Results are accepted only for a model merged in MEDS-DEV, on its task definitions and splits. Say why you
-        ran it (`--reason`) and add anything a reviewer should know (`--notes`): hardware, a deviation, a seed.
+        ran it (`--reason`) and add anything a reviewer should know (`--notes`, up to 280 characters, public):
+        hardware, a deviation, a seed. Both are stored in the result file.
     links:
       - label: Result issue form (one result by hand)
         href: repo-issue:benchmark-result.yml
