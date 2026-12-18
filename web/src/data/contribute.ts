@@ -5,7 +5,7 @@
  */
 import { parse } from "yaml";
 
-export const WIDGETS = ["coverage", "compute", "submit", "contact", "modelCheck"] as const;
+export const WIDGETS = ["datasets", "matrix", "transfer", "compute", "runLocal", "runCluster", "stats", "submit", "contact", "modelCheck"] as const;
 export type Widget = (typeof WIDGETS)[number];
 
 export interface Choice {
@@ -122,6 +122,19 @@ export function trail(guide: Guide, id: string): Step[] {
   return out;
 }
 
+/**
+ * The steps the reader actually took to `current` (`ids`: the steps before it, from the address), when they
+ * form a path of choices from `start`; else the shortest path ({@link trail}), e.g. for a shared link.
+ */
+export function trailFrom(guide: Guide, ids: readonly string[], current: string): Step[] {
+  const all = [...ids, current];
+  const ok =
+    all[0] === START &&
+    all.every((id) => guide.steps.has(id)) &&
+    all.slice(1).every((id, i) => guide.steps.get(all[i])!.choices.some((c) => c.to === id));
+  return ok ? all.map((id) => guide.steps.get(id)!) : trail(guide, current);
+}
+
 export interface LinkTargets {
   /** MEDS-DEV's GitHub repository, `owner/name`. */
   repo: string;
@@ -193,7 +206,8 @@ export interface SubmitOptions {
   modelDir?: string;
   reason?: string;
   notes?: string;
-  yes?: boolean;
+  /** Only print the plan (the command's default). */
+  dryRun?: boolean;
 }
 
 /** POSIX shell quoting: bare when safe, else single quotes. */
@@ -204,10 +218,200 @@ export function shellQuote(s: string): string {
 
 /** The `meds-dev-submit` command for these options (the results argument is left unquoted, to allow a glob). */
 export function submitCommand(o: SubmitOptions): string {
-  const parts = ["meds-dev-submit", o.results.trim() || "results/*.json"];
+  const parts = ["meds-dev-submit", o.results.trim() || "results/"];
   if (o.modelDir?.trim()) parts.push("--model-dir", shellQuote(o.modelDir.trim()));
   if (o.reason) parts.push("--reason", o.reason);
   if (o.notes?.trim()) parts.push("--notes", shellQuote(o.notes.trim()));
-  if (o.yes) parts.push("--yes");
+  if (o.dryRun === false) parts.push("--yes");
   return parts.join(" ");
+}
+
+// ------------------------------------------------------------------ The task x dataset selection
+
+/**
+ * Which (task, dataset) runs a reader picked: the dataset columns they added, minus the pairs they unticked.
+ * Every task a dataset supports is in by default, so "all tasks of these datasets" needs no clicks.
+ */
+export interface Selection {
+  datasets: string[];
+  /** `task \u0000 dataset` keys unticked. */
+  off: string[];
+}
+
+export const EMPTY_SELECTION: Selection = { datasets: [], off: [] };
+export const pairKey = (task: string, dataset: string) => `${task}\u0000${dataset}`;
+
+export interface TaskSupport {
+  name: string;
+  supportedDatasets: string[];
+}
+
+/** The picked tasks of each picked dataset, in column order; datasets with none are left out. */
+export function selectedRuns(sel: Selection, tasks: readonly TaskSupport[]): Map<string, string[]> {
+  const off = new Set(sel.off);
+  const out = new Map<string, string[]>();
+  for (const d of sel.datasets) {
+    const picked = tasks.filter((t) => t.supportedDatasets.includes(d) && !off.has(pairKey(t.name, d))).map((t) => t.name);
+    if (picked.length) out.set(d, picked);
+  }
+  return out;
+}
+
+/** `sel` with these pairs ticked (`on`) or unticked. */
+export function setPairs(sel: Selection, pairs: readonly [string, string][], on: boolean): Selection {
+  const off = new Set(sel.off);
+  for (const [t, d] of pairs) {
+    if (on) off.delete(pairKey(t, d));
+    else off.add(pairKey(t, d));
+  }
+  return { ...sel, off: [...off] };
+}
+
+// ------------------------------------------------------------------ Generated scripts
+
+const MODEL_PLACEHOLDER = "my_model";
+
+/** The bash function that runs one model on some tasks of one dataset, then evaluates and packs each result. */
+function runFunction(): string[] {
+  return [
+    "# run_dataset DATASET DATASET_DIR TASK...: labels, model, evaluation and packed result for each task.",
+    "run_dataset() {",
+    '  local DATASET=$1 DATASET_DIR=$2; shift 2',
+    '  local LABELS_ROOT=$WORK/labels/$DATASET RUN_DIR=$WORK/runs/$MODEL',
+    '  for TASK in "$@"; do',
+    "    meds-dev-task task=$TASK dataset=$DATASET dataset_dir=$DATASET_DIR output_dir=$LABELS_ROOT/$TASK",
+    "  done",
+    "  # One call for every task: dataset-level steps (e.g. pretraining) run once and are shared.",
+    "  # Some models also need the dataset's predicates file: add predicates_path=...",
+    "  meds-dev-model model=$MODEL dataset_dir=$DATASET_DIR dataset_name=$DATASET \\",
+    '    "tasks=[$(IFS=,; echo "$*")]" labels_root=$LABELS_ROOT output_dir=$RUN_DIR',
+    '  for TASK in "$@"; do',
+    "    local OUT=$RUN_DIR/$DATASET/$TASK",
+    "    meds-dev-evaluation predictions_dir=$OUT/predict output_dir=$OUT/evaluation",
+    "    meds-dev-pack-result evaluation_fp=$OUT/evaluation/results.json \\",
+    "      result_fp=$WORK/results/$DATASET/$TASK/result.json dataset=$DATASET task=$TASK model=$MODEL",
+    "  done",
+    "}",
+  ];
+}
+
+const header = (model: string) => [
+  "#!/usr/bin/env bash",
+  "set -euo pipefail",
+  `MODEL=${shellQuote(model || MODEL_PLACEHOLDER)}`,
+  "WORK=${WORK:-$PWD/meds-dev-work}   # labels, runs and packed results go here",
+  "",
+];
+
+const datasetDir = (d: string) => `/path/to/${d}/MEDS`;
+
+const taskArgs = (tasks: readonly string[]) => tasks.map((t) => `  ${shellQuote(t)}`).join(" \\\n");
+
+/** A script that runs `model` on the picked runs, dataset after dataset, on this machine. */
+export function localScript(model: string, runs: Map<string, string[]>): string {
+  const lines = [...header(model), ...runFunction(), ""];
+  if (!runs.size) lines.push("# Pick datasets and tasks above.");
+  for (const [d, tasks] of runs) {
+    lines.push(`# ${d}: ${tasks.length} task${tasks.length === 1 ? "" : "s"}. Build it first with:`);
+    lines.push(`#   meds-dev-dataset dataset=${d} output_dir=${datasetDir(d)}`);
+    lines.push(`run_dataset ${shellQuote(d)} ${datasetDir(d)} \\`, taskArgs(tasks), "");
+  }
+  return lines.join("\n");
+}
+
+export interface SlurmOptions {
+  /** Wall time to ask for, in hours (default 24). */
+  hours?: number;
+  gpus?: number;
+  cpus?: number;
+  memGb?: number;
+}
+
+const hhmm = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}:00`;
+
+/**
+ * For SLURM: a job script (the same steps, one dataset per job) and the `sbatch` lines that submit one job per
+ * dataset. `hours` maps each dataset to the wall time to ask for.
+ */
+export function slurmScripts(model: string, runs: Map<string, string[]>, o: SlurmOptions & { hoursBy?: Map<string, number> } = {}): {
+  job: string;
+  submit: string;
+} {
+  const job = [
+    ...header(model).slice(0, 1),
+    `#SBATCH --gres=gpu:${o.gpus ?? 1}`,
+    `#SBATCH --cpus-per-task=${o.cpus ?? 8}`,
+    `#SBATCH --mem=${o.memGb ?? 64}G`,
+    "#SBATCH --output=meds-dev-%x-%j.log",
+    ...header(model).slice(1),
+    ...runFunction(),
+    "",
+    'run_dataset "$@"',
+  ].join("\n");
+  const lines = ["# Submit one job per dataset (edit partition, account and resources to your cluster)."];
+  if (!runs.size) lines.push("# Pick datasets and tasks above.");
+  for (const [d, tasks] of runs) {
+    const h = Math.max(1, Math.ceil(o.hoursBy?.get(d) ?? o.hours ?? 24));
+    lines.push(`sbatch --job-name=${shellQuote(`meds-dev-${d}`)} --time=${hhmm(h)} meds_dev_job.sh ${shellQuote(d)} ${datasetDir(d)} \\`, taskArgs(tasks), "");
+  }
+  return { job, submit: lines.join("\n") };
+}
+
+/** Commands that compute a dataset's summary stats and the cohort stats of each task on it. */
+export function statsScript(dataset: string, tasks: readonly string[]): string {
+  const d = dataset.trim() || "MY_DATASET";
+  const lines = [
+    `DATASET=${shellQuote(d)}`,
+    `DATASET_DIR=${datasetDir(d)}`,
+    "LABELS_ROOT=$PWD/labels/$DATASET",
+    "",
+    "# 1. Dataset summary stats, published by the dataset's ETL repository (aggregates only).",
+    "uvx --from meds_summary_stats extract_MEDS_summary_stats $DATASET_DIR -o summary_stats.json",
+    "",
+    "# 2. Each task's labels and cohort stats, from a MEDS-DEV checkout (cohort_stats/<dataset>/<version>/<task>.json).",
+  ];
+  const list = tasks.length ? tasks : ["my/task"];
+  lines.push("TASKS=(", ...list.map((t) => `  ${shellQuote(t)}`), ")");
+  lines.push(
+    'for TASK in "${TASKS[@]}"; do',
+    "  meds-dev-task task=$TASK dataset=$DATASET dataset_dir=$DATASET_DIR output_dir=$LABELS_ROOT/$TASK",
+    "  VERSION=$(python -c \"import json,re,sys; v=json.load(open(sys.argv[1]))['dataset_version']; print(re.sub(r'[^A-Za-z0-9._-]','_',v))\" $DATASET_DIR/metadata/dataset.json)",
+    "  mkdir -p cohort_stats/$DATASET/$VERSION/$(dirname $TASK)",
+    "  uvx --from meds_summary_stats extract_MEDS_cohort_stats $LABELS_ROOT/$TASK $DATASET_DIR \\",
+    "    -o cohort_stats/$DATASET/$VERSION/$TASK.json --task-config src/MEDS_DEV/tasks/$TASK.yaml --task-name $TASK",
+    "done",
+    "",
+    "# 3. Restricted data only: check the batch before publishing (the ledger stays with the data).",
+    "uvx --from meds_summary_stats check_MEDS_cohort_release \\",
+    '  $(for T in "${TASKS[@]}"; do echo "$T=$LABELS_ROOT/$T"; done) \\',
+    "  --meds-dir $DATASET_DIR --ledger /secure/release-ledger --record",
+  );
+  return lines.join("\n");
+}
+
+/**
+ * A link to MEDS-DEV's result issue form, filled in with one packed result (GitHub fills an issue form's fields
+ * from query parameters named by their ids). Null when the URL would be too long for GitHub.
+ */
+export function prefilledResultIssue(repo: string, r: { dataset: string; task: string; model: string }, json: string): string | null {
+  const q = new URLSearchParams({
+    template: "benchmark-result.yml",
+    title: `[Result Submission] ${r.model} on ${r.dataset}: ${r.task}`,
+    dataset: r.dataset,
+    task: r.task,
+    model: r.model,
+    result: json,
+  });
+  const url = `https://github.com/${repo}/issues/new?${q.toString()}`;
+  return url.length <= 8000 ? url : null;
+}
+
+/** A new issue on the website's repository about one step of the guide. */
+export function askQuestionUrl(websiteRepo: string, step: Pick<Step, "id" | "title">, pageUrl: string): string {
+  const q = new URLSearchParams({
+    title: `Contribute guide: ${step.title}`,
+    body: `**Step**: \`${step.id}\` (${pageUrl})\n\n**What is unclear or missing?**\n\n`,
+    labels: "contribute-guide",
+  });
+  return `https://github.com/${websiteRepo}/issues/new?${q.toString()}`;
 }

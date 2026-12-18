@@ -8,14 +8,24 @@
 #   - id: unique-id            used in the address: ?view=contribute&step=<id>
 #     title: Card heading
 #     body: |                  Markdown
-#     callout:                 optional box above the choices
+#     callout:                 optional box above the body
 #       kind: note | warning | rules
 #       text: Markdown
-#     widget: coverage | compute | submit | contact | modelCheck   optional live panel (see ContributePage.tsx)
+#     widget: ...              optional live panel (see ContributePage.tsx):
+#                              datasets   the datasets in MEDS-DEV
+#                              matrix     tasks x datasets to run (shared with compute, runLocal, runCluster)
+#                              transfer   which tasks may transfer to a new dataset (shared with stats)
+#                              compute    what a chosen model needs for the selected runs
+#                              runLocal / runCluster   generated scripts for the selected runs
+#                              stats      summary and cohort stats commands for a new dataset
+#                              submit     the meds-dev-submit command, or the browser form
+#                              contact    how to reach the team
+#                              modelCheck is a model in MEDS-DEV already
 #     links:                   optional "Useful links" list
 #       - label: Text
-#         href: ...            https://..., ?view=... (this site), repo:<path> (MEDS-DEV on GitHub),
-#                              contact:<slack|email|github>, askmeds:<home|docs|submitGuide>
+#         href: ...            https://..., ?view=... (this site), "repo:<path>" (MEDS-DEV on GitHub),
+#                              "repo-issue:<template>", contact:<slack|email|github|discussions>,
+#                              askmeds:<home|docs|submitGuide>
 #     choices:                 the next steps; a step without choices ends the path
 #       - label: Short answer
 #         help: One line under it
@@ -28,8 +38,8 @@ steps:
     title: How would you like to contribute to MEDS-DEV?
     body: |
       MEDS-DEV is a shared benchmark: every model runs on the same datasets, the same task definitions and the
-      same splits, and every result can be rerun by anyone. Pick what you want to do; each answer narrows the next
-      step, and every step has its own link you can share.
+      same splits, and every result can be rerun by anyone. Answer one question per card: each answer leads to the
+      next step, and every step has its own link you can share.
     choices:
       - label: Benchmark my model
         help: Run your model on MEDS-DEV's datasets and tasks and put it on the leaderboard
@@ -38,7 +48,7 @@ steps:
         help: Define new prediction tasks and see which models do best on them
         to: task
       - label: Add a dataset
-        help: Bring a new MEDS dataset, with or without new tasks
+        help: Bring a new MEDS dataset, its statistics and the tasks it supports
         to: dataset
       - label: Submit or reproduce results
         help: Rerun existing models, check a published number, or run on other hardware
@@ -55,124 +65,277 @@ steps:
 
   # ---------------------------------------------------------------- Benchmark my model
   - id: model
-    title: Before you start
+    title: Is your model's code public?
     callout:
       kind: rules
       text: |
         **To take part in the benchmark, your model must be tested on exactly the same things as every other
         model, and anyone must be able to reproduce your numbers.** In practice:
 
-        - The model's code (training and prediction) is merged into MEDS-DEV through a pull request.
-        - Results come from MEDS-DEV's own commands (`meds-dev-task`, `meds-dev-model`, `meds-dev-evaluation`),
-          on MEDS-DEV's task definitions and splits, packed with `meds-dev-pack-result`.
-        - **You cannot claim to have used MEDS-DEV in a publication unless the model is released in a MEDS-DEV
-          pull request and its results are submitted.** Running the tasks privately is fine for development,
-          but it is not a MEDS-DEV result.
-    body: |
-      Is your model's code public, or can it be made public now?
+        - **Your model's code is publicly available**: a public repository or a released package (e.g. on PyPI),
+          with any weights it downloads. The code itself stays in your repository.
+        - **MEDS-DEV gets a small folder that runs it**: `src/MEDS_DEV/models/<name>/`, with a `model.yaml` that
+          installs your code and calls it, added through a pull request.
+        - **Results come from MEDS-DEV's own commands**, on its task definitions and splits, and are submitted.
+        - **You cannot claim MEDS-DEV results in a publication** unless the model is in MEDS-DEV and its results
+          are submitted.
     choices:
-      - label: It is public, or can be released now
-        help: Open source code you can put in a pull request
-        to: model-package
-      - label: It is still private
+      - label: Yes, or it can be released now
+        help: A public repository or package
+        to: model-install
+      - label: Not yet, it is private
         help: Unreleased, under review, or proprietary
         to: model-private
 
-  - id: model-private
-    title: Develop privately, submit when you release
+  - id: model-install
+    title: Fork and install MEDS-DEV
     body: |
-      You can use MEDS-DEV today without releasing anything:
+      You will add your model to your own copy of MEDS-DEV and open a pull request from it. MEDS-DEV runs on
+      Linux and macOS (on Windows, use WSL), with Python 3.11 for benchmark runs.
 
-      1. Install MEDS-DEV and build the datasets and tasks you have access to.
-      2. Run your model with your own scripts on those labels and evaluate with `meds-dev-evaluation`.
-      3. Pack each result with `meds-dev-pack-result` and **drop the JSON files on the leaderboard**: they show
-         up as *local* results, on your machine only, next to every public model.
+      ```bash
+      gh repo fork Medical-Event-Data-Standard/MEDS-DEV --clone   # or fork on github.com, then git clone
+      cd MEDS-DEV
+      git checkout dev
+      uv sync                                                     # installs MEDS-DEV and its commands
+      ```
+    links:
+      - label: Installation (README)
+        href: repo:README.md#installation
+      - label: Install uv
+        href: https://docs.astral.sh/uv/getting-started/installation/
+    choices:
+      - label: Installed
+        to: model-check
 
-      Do not open a pull request or a result issue yet: both are public. When the code can be released, come
-      back and follow the public path. Until then, these numbers are not MEDS-DEV results.
+  - id: model-private
+    title: A private model, on your own copy of MEDS-DEV
     callout:
       kind: warning
-      text: Results from a private model cannot be reported as MEDS-DEV results, in a paper or elsewhere.
+      text: |
+        **Do not open a pull request or a result issue yet: both are public.** When the code can be released,
+        come back and follow the public path. Until then, these numbers are not MEDS-DEV results, and cannot be
+        reported as such in a paper or elsewhere.
+    body: |
+      You can still go through every step: your model is added to a local clone of MEDS-DEV, not proposed to it.
+      Clone it (no fork needed) and install it:
+
+      ```bash
+      git clone https://github.com/Medical-Event-Data-Standard/MEDS-DEV.git
+      cd MEDS-DEV
+      git checkout dev
+      uv sync
+      ```
+
+      Then follow the same steps as a public model. To compare with the leaderboard, drop your packed result files
+      on it: they show as *local* results, on your machine only.
     links:
       - label: Leaderboard (drop local results here)
         href: ?view=leaderboard
-      - label: Running MEDS-DEV (README)
-        href: repo:README.md
+      - label: Installation (README)
+        href: repo:README.md#installation
     choices:
-      - label: My model is now public
-        help: Package it for MEDS-DEV
+      - label: Installed, continue like a public model
+        to: model-check
+
+  - id: model-check
+    title: Is your model already in MEDS-DEV?
+    body: |
+      Search for it below by its name. Someone may already have added it (for example the authors, or a
+      maintainer reproducing a paper). If it is there, check its version: open its page and compare the package
+      version or commit its `requirements.txt` pins with the one you want to run.
+    widget: modelCheck
+    links:
+      - label: All models
+        href: ?view=models
+    choices:
+      - label: It is not in MEDS-DEV
+        help: Add it
+        to: model-package
+      - label: It is there, the version I want
+        help: Rerun it on the benchmark
+        to: model-data
+      - label: It is there, but I have another version
+        help: A newer release, another configuration
+        to: model-version
+
+  - id: model-version
+    title: Another version of a model in MEDS-DEV
+    body: |
+      A new version is added as a new model next to the old one, so the old results stay reproducible: for
+      example `my_model/v2`, or a name for the configuration (`meds_tab/lr` next to `meds_tab/large`). Does the
+      existing folder still describe how to run your version?
+    choices:
+      - label: Yes, reuse its config
+        help: Only the version, repository or a setting changes
+        to: model-update
+      - label: No, start from scratch
+        help: The way it runs has changed
         to: model-package
 
-  - id: model-package
-    title: Package your model
+  - id: model-update
+    title: Reuse the existing config
     body: |
-      MEDS-DEV runs a model through a `model.yaml` with the commands that train it and make predictions, plus a
-      `README.md` and a `requirements.txt`, in `src/MEDS_DEV/models/<your_model>/`.
-    widget: modelCheck
+      1. Copy the folder to the new name: `cp -r src/MEDS_DEV/models/<model> src/MEDS_DEV/models/<model>/v2`
+         (or a sibling name).
+      2. In the copy, change what differs: the version pin or repository URL in `requirements.txt`, and any step
+         command or setting in `model.yaml`.
+      3. Update `metadata` in `model.yaml`: a `display_name` that tells the versions apart, the `description`,
+         and your name in `contacts`; and the `README.md`.
+      4. Check it on a demo dataset: `uv run python scripts/smoke_test.py --model <model>/v2`.
+    links:
+      - label: Existing models
+        href: repo:src/MEDS_DEV/models
+      - label: Quick local check (README)
+        href: repo:README.md#quick-local-check-of-a-model-dataset-or-task
     choices:
-      - label: Use meds-algorithm-template (recommended)
-        help: A ready project with the MEDS-DEV command contract, tests on demo data and PyPI publishing
+      - label: It runs on the demo
+        help: Choose what to run it on
+        to: model-data
+
+  - id: model-package
+    title: How will you package your model?
+    body: |
+      MEDS-DEV runs a model through `src/MEDS_DEV/models/<name>/`: a `model.yaml` with one shell command per step
+      of the model's profile (e.g. preprocess, train, predict), a `README.md`, and a `requirements.txt` that
+      installs your code.
+    choices:
+      - label: With meds-algorithm (recommended)
+        help: A generated project with the MEDS-DEV contract, demo tests, SLURM scripts and PyPI publishing
         to: model-template
-      - label: Write the model.yaml by hand
-        help: For a model that already has its own package and command line
+      - label: Write the model.yaml myself
+        help: My model already has its own package and command line
         to: model-yaml
 
   - id: model-template
-    title: Start from meds-algorithm-template
+    title: Port your model with meds-algorithm
     body: |
-      The template generates a Python package whose `train` and `predict` commands follow MEDS-DEV's contract,
-      with continuous integration on the MIMIC-IV demo and a release workflow to PyPI. Once published, the
-      MEDS-DEV `model.yaml` only installs your package and calls those commands.
+      [meds-algorithm](https://meds-algorithm.readthedocs.io) generates a repository for your model (from
+      `MEDS_algorithm_template`) whose commands follow MEDS-DEV's step contract, with tests on demo data, SLURM
+      scripts and a release workflow.
 
-      1. Create your project from the template and port your model into it.
-      2. Make the tests pass on the demo data, then release the package.
-      3. Add `src/MEDS_DEV/models/<your_model>/` to MEDS-DEV; `meds-dev-submit` can open that pull request for
-         you (next steps).
+      1. **Port the model.** The *implementation prompt builder* writes the instructions for Claude or another
+         coding agent from your paper and code; or follow the workflow by hand.
+      2. **Pass the demo gates** in the generated repository (its tests and the demo run).
+      3. **Release the package to PyPI** (or make the repository public), so MEDS-DEV can install a fixed version.
+      4. **Register it in your MEDS-DEV clone**, one profile at a time:
+
+         ```bash
+         uv run meds-algorithm-add-to-meds-dev --meds-dev /path/to/MEDS-DEV --name my_algorithm --profile probe
+         ```
+
+         This writes `src/MEDS_DEV/models/my_algorithm__probe/`.
+      5. **Check it** from MEDS-DEV: `uv run python scripts/smoke_test.py --model my_algorithm__probe`.
+      6. **Open the pull request** (public models only), before or after running it at scale:
+
+         ```bash
+         meds-dev-submit --model-dir src/MEDS_DEV/models/my_algorithm__probe          # prints the plan
+         meds-dev-submit --model-dir src/MEDS_DEV/models/my_algorithm__probe --yes    # forks and opens it
+         ```
     links:
-      - label: meds-algorithm-template
-        href: https://github.com/McDermottHealthAI/MEDS_algorithm_template
-      - label: An example model folder (random predictor)
-        href: repo:src/MEDS_DEV/models/random_predictor
+      - label: Implementation prompt builder
+        href: https://meds-algorithm.readthedocs.io/en/latest/prompt-builder/
+      - label: "Workflow: from render to full-data run"
+        href: https://meds-algorithm.readthedocs.io/en/latest/workflow/
+      - label: Publishing an implemented algorithm (PyPI, MEDS-DEV)
+        href: https://meds-algorithm.readthedocs.io/en/latest/publishing-algorithms/
+      - label: Running an algorithm (MEDS-DEV, SLURM)
+        href: https://meds-algorithm.readthedocs.io/en/latest/running/
+      - label: meds-algorithm on GitHub
+        href: https://github.com/McDermottHealthAI/meds-algorithm
     choices:
-      - label: Choose datasets and tasks
-        help: Check what your model can run on
+      - label: It runs on the demo
+        help: Choose what to run it on
         to: model-data
 
   - id: model-yaml
     title: Write the model.yaml
     body: |
-      Create `src/MEDS_DEV/models/<your_model>/` with:
+      Create `src/MEDS_DEV/models/<name>/` with `model.yaml`, `README.md` (see the templates folder),
+      `requirements.txt` (your package, pinned) and, if there is a paper, `refs.bib`. A `model.yaml` names a
+      **profile** and gives one shell command per **step** of that profile:
 
-      - `model.yaml`: `metadata` (description, contacts, links) and `commands`, nested by `unsupervised` /
-        `supervised` and `train` / `predict`. Commands can use `{output_dir}`, `{dataset_dir}`, `{labels_dir}`
-        and `{demo}`.
-      - `requirements.txt`: what to install to run the model.
-      - `README.md`: what the model is (see the templates folder), and `refs.bib` if it has a paper.
+      | Profile | Steps, in order |
+      | --- | --- |
+      | `supervised` | `preprocess_data`, `train_supervised`, `predict_supervised` |
+      | `finetune` | `preprocess_data`, `pretrain`, `train_finetune`, `predict_finetune` |
+      | `probe` | `preprocess_data`, `pretrain`, `infer_embeddings`, `train_probe`, `predict_probe` |
+      | `zero_shot_direct` | `preprocess_data`, `pretrain`, `predict_zero_shot_direct` |
+      | `zero_shot_materialized` | `preprocess_data`, `pretrain`, `infer_trajectories`, `predict_zero_shot_materialized` |
+      | `predict_only` | `preprocess_data`, `predict_only` |
 
-      Predictions are parquet files in the format `meds-evaluation` expects. Test the whole path on the demo
-      dataset with `meds-dev-model ... demo=True` before going further.
+      `preprocess_data` and `pretrain` run once per dataset and are shared by every task (and `preprocess_data`
+      may be left out); the other steps run once per task. The last step writes the predictions.
+
+      **Variables** MEDS-DEV fills in a command:
+
+      | Variable | Value |
+      | --- | --- |
+      | `{dataset_dir}` | the MEDS dataset |
+      | `{step_dir}` | where this step writes its output |
+      | `{<step>_dir}` | an earlier step's output, e.g. `{pretrain_dir}`; using it makes this step depend on it |
+      | `{model_dir}` | this model's folder in MEDS-DEV (for a helper script kept there) |
+      | `{predicates_path}` | the dataset's predicates file |
+      | `{model_config}` | a run's own settings file, if given (else empty) |
+      | `{demo}` | whether this is a demo run |
+      | `{labels_dir}`, `{task_criteria_path}` | the task's labels and its ACES config (task steps only) |
+      | `{split}` | the split to predict (predict step only) |
+
+      A supervised example (simplified from `meds_tab/lr`):
+
+      ```yaml
+      metadata:
+        display_name: "My model"
+        description: >-
+          What the model is and how it is trained.
+        links: [https://arxiv.org/abs/..., https://github.com/me/my-model]
+        contacts:
+          - name: "Your Name"
+            github_username: "you"
+      profile: supervised
+      steps:
+        preprocess_data: my-model describe input={dataset_dir}/data output={step_dir}
+        train_supervised: >-
+          my-model train input={dataset_dir}/data labels={labels_dir}
+          vocab={preprocess_data_dir}/codes.parquet output={step_dir}
+        predict_supervised: >-
+          my-model predict model={train_supervised_dir} split={split}
+          output={step_dir}/predictions.parquet
+      ```
+
+      The predict step writes parquet predictions in the format `meds-evaluation` reads, and nothing else as
+      parquet under its `{step_dir}`. Check the model on a demo dataset, then open the pull request:
+
+      ```bash
+      uv run python scripts/smoke_test.py --model <name>
+      meds-dev-submit --model-dir src/MEDS_DEV/models/<name> --yes   # public models only
+      ```
     links:
       - label: Adding a model (README)
         href: repo:README.md#adding-a-model
+      - label: "Example: random_predictor (predict_only)"
+        href: repo:src/MEDS_DEV/models/random_predictor/model.yaml
+      - label: "Example: meds_tab/lr (supervised)"
+        href: repo:src/MEDS_DEV/models/meds_tab/lr/model.yaml
+      - label: "Example: motor (finetune)"
+        href: repo:src/MEDS_DEV/models/motor
       - label: README templates
         href: repo:templates
-      - label: Existing models
-        href: repo:src/MEDS_DEV/models
     choices:
-      - label: Choose datasets and tasks
-        help: Check what your model can run on
+      - label: It runs on the demo
+        help: Choose what to run it on
         to: model-data
 
   - id: model-data
-    title: Which datasets and tasks?
+    title: Which datasets and tasks will you run?
     body: |
-      To be compared, your model runs on the same task × dataset pairs as the others: a task runs on a dataset
-      only if it lists it in `supported_datasets`. Pick a dataset to see its tasks and how to get access, or a
-      task to see where it runs.
-    widget: coverage
+      To be compared, your model runs on the same task × dataset pairs as the others. **Add a column for each
+      dataset you can run on**: every task that dataset defines is selected, so a whole dataset needs no clicks.
+      Untick a cell, a row (a task on every dataset) or a column to narrow it; grey cells are tasks a dataset does
+      not define. Your selection is kept for the next steps.
+    widget: matrix
     choices:
-      - label: Everything I need is here
-        help: Plan the compute
+      - label: Estimate the compute
         to: model-compute
       - label: A dataset I use is missing
         help: Add it to MEDS-DEV first
@@ -184,66 +347,111 @@ steps:
   - id: model-compute
     title: How much compute will it take?
     body: |
-      Results that carry a `compute` block (job time and peak memory, as the scheduler accounted them) show what
-      each model needed per task. Use the closest model to yours as a guide, and record your own: results packed
-      from a SLURM job can include it, and other people use it to plan their reruns.
+      Choose your model, or the closest one in MEDS-DEV if yours has no results yet. The estimate adds, for each
+      selected dataset, its shared steps (e.g. pretraining) once and its median run per task for each selected
+      task, from the job accounting that accepted results carry.
     widget: compute
     links:
       - label: Cost vs performance (leaderboard)
         href: ?view=leaderboard&lb=cost
     choices:
-      - label: Submit the model and results
-        help: One command opens the model pull request and the result issues
+      - label: Plan the runs
+        to: model-where
+
+  - id: model-where
+    title: Where will you run it?
+    body: |
+      Either way, the datasets must be built where you run (`meds-dev-dataset`), which needs access to their raw
+      data.
+    choices:
+      - label: On my workstation
+        help: One machine, datasets one after another
+        to: run-local
+      - label: On a cluster (SLURM)
+        help: One job per dataset, in parallel
+        to: run-cluster
+
+  - id: run-local
+    title: Run on your workstation
+    body: |
+      This script runs your selection: for each dataset, it extracts the task labels, runs the model on every task
+      in one call (shared steps such as pretraining run once), evaluates the predictions and packs each result
+      for submission. Finished steps are skipped when you run it again.
+    widget: runLocal
+    choices:
+      - label: I have packed results
+        to: submit
+
+  - id: run-cluster
+    title: Run on a cluster
+    body: |
+      A job script and one `sbatch` line per dataset, for your selection. Adjust the partition, account and
+      resources to your cluster; the time asked comes from the compute estimate when there is one. A model made
+      with meds-algorithm also has its own `slurm/submit.sh`, which runs each step as its own job.
+    widget: runCluster
+    links:
+      - label: meds-algorithm on SLURM
+        href: https://meds-algorithm.readthedocs.io/en/latest/running/
+    choices:
+      - label: I have packed results
         to: submit
 
   # ---------------------------------------------------------------- Submit (shared)
   - id: submit
-    title: Submit with meds-dev-submit
-    body: |
-      `meds-dev-submit` takes your packed result files, or the folders holding
-      them, and does the rest:
-
-      1. **Checks** every result: the format, that its dataset, task and model exist, and that the task supports
-         the dataset. If any file fails, nothing is submitted.
-      2. **Opens the model pull request** if the model is not in MEDS-DEV yet (from `--model-dir`), or links the
-         one already open. Results for a model that is not merged yet are held: run the command again once the
-         pull request is merged.
-      3. **Opens the result issues** in the format the upload workflow reads: one issue per model (batches of up
-         to 100 results), or one per result with `--one-issue-per-result`. Results already submitted are skipped
-         unless `--force`.
-
-      By default it only prints what it would do; add `--yes` to do it. It uses the GitHub CLI (`gh`), logged in
-      as you.
-    widget: submit
+    title: Submit the model and its results
     callout:
-      kind: note
+      kind: warning
       text: |
-        Results are accepted only for a model merged in MEDS-DEV, on its task definitions and splits. Say why you
-        ran it (`--reason`) and add anything a reviewer should know (`--notes`, up to 280 characters, public):
-        hardware, a deviation, a seed. Both are stored in the result file.
+        **Private model: stop here.** Do not submit until the code is public; until then compare by dropping your
+        packed results on the leaderboard.
+    body: |
+      Results go to MEDS-DEV as **GitHub issues**: the public record that the upload workflow reads, linked to
+      your GitHub account, where reviewers can comment. There are two ways to open them:
+
+      - **`meds-dev-submit` (recommended)**, from your MEDS-DEV clone. It checks every result (format; dataset,
+        task and model exist; the task supports the dataset), opens the model's pull request if MEDS-DEV does not
+        have it yet, and opens the result issues: one per model (up to 100 results each), or one per result with
+        `--one-issue-per-result`. Results already submitted are skipped, and results of a model that is not merged
+        yet wait: run it again after the merge.
+      - **In the browser**, for a few results of a model already in MEDS-DEV: choose the files; each is checked
+        here and opens GitHub's form already filled in.
+    widget: submit
     links:
-      - label: Result issue form (one result by hand)
-        href: repo-issue:benchmark-result.yml
+      - label: Adding your result (README)
+        href: repo:README.md#adding-your-result-to-meds-dev
       - label: Pending submissions
         href: ?view=leaderboard&pending=1
     choices:
-      - label: I want to explore the results now
+      - label: Explore the results
         to: explore
 
   # ---------------------------------------------------------------- Tasks
   - id: task
-    title: Add clinical tasks
+    title: Are the datasets you want tasks for already in MEDS-DEV?
+    body: |
+      A task is defined once and runs on every dataset that can express it. Check that the datasets you want it
+      on are listed below: a task can only list datasets that MEDS-DEV has.
+    widget: datasets
+    choices:
+      - label: Yes, they are all there
+        to: task-source
+      - label: No, one is missing
+        help: Add the dataset first, then come back
+        to: dataset
+
+  - id: task-source
+    title: Where does your task come from?
     body: |
       A MEDS-DEV task is an ACES configuration: the cohort, the prediction time and the label, written with
-      placeholder predicates that each dataset fills in. Where does your task come from?
+      placeholder predicates that each dataset fills in.
     choices:
-      - label: Build it in Ask-MEDS
+      - label: I will build it in Ask-MEDS
         help: Describe the task, find matching predicates, check it on data
         to: task-askmeds
-      - label: From an existing definition
+      - label: An existing definition
         help: A paper, a GitHub repository, another benchmark
         to: task-port
-      - label: Write the ACES config myself
+      - label: I will write the ACES config myself
         to: task-write
 
   - id: task-askmeds
@@ -282,6 +490,11 @@ steps:
       `README.md` for each new category folder. In `metadata`, give a description, contacts, and the datasets it
       supports in `supported_datasets`. For each supported dataset, the dataset's `predicates.yaml` must define
       the predicates the task uses.
+
+      ```bash
+      uv run meds-dev-task task=<category>/<name> dataset=MIMIC-IV dataset_dir=$DATASET_DIR output_dir=$LABELS_DIR
+      uv run python scripts/smoke_test.py --dataset MIMIC-IV --task <category>/<name>   # on the demo
+      ```
     links:
       - label: Adding a task (README)
         href: repo:README.md#adding-a-task
@@ -294,89 +507,166 @@ steps:
   - id: task-review
     title: Check the task, then open the pull request
     body: |
-      Before the pull request, audit the definition: leakage between the input window and the label, a label
-      that is too rare in a split, or a cohort that differs from the source. MEDS-DEV unlists tasks with fewer
-      than 10 positives or negatives in a split.
+      Before the pull request:
 
-      Is the dataset you need already in MEDS-DEV?
+      - **Audit the definition**: leakage between the input window and the label, a label too rare in a split
+        (MEDS-DEV unlists tasks with fewer than 10 positives or negatives in a split), a cohort that differs from
+        its source.
+      - **Cohort stats** for each supported dataset you can access: `extract_MEDS_cohort_stats` writes
+        `cohort_stats/<dataset>/<version>/<task>.json` (aggregates only; see the README there).
     links:
       - label: ehr-task-audit
         href: https://github.com/florian6973/ehr-task-audit
+      - label: Cohort stats (MEDS-DEV)
+        href: repo:cohort_stats/README.md
       - label: Open a task pull request
         href: repo-issue:add-a-task.md
-    widget: coverage
     choices:
-      - label: Yes, the dataset is there
-        help: Now the models must run on the new task
+      - label: Then, run the models on it
         to: task-run
-      - label: No, I need to add the dataset
-        to: dataset
 
   - id: task-run
     title: Run the models on your task
     body: |
       A new task has no results until someone with access to each dataset runs every model on it. If you have
-      access, rerun the models yourself and submit the results; if you do not, ask the team: people with access
-      to the dataset can run them.
+      access, run the models yourself and submit the results; if not, ask the team: people with access to the
+      dataset can run them.
     choices:
       - label: I have access and will run them
-        to: results-run
+        to: model-data
       - label: I need someone with access
         to: contact
 
   # ---------------------------------------------------------------- Datasets
   - id: dataset
-    title: Add a dataset
+    title: Who can access your dataset?
     body: |
-      A MEDS-DEV dataset is the recipe to build it, not the data: `src/MEDS_DEV/datasets/<name>/` with a
-      `dataset.yaml` (metadata, `build_full` and `build_demo` commands), a `requirements.txt` for the ETL, a
-      `README.md`, a `predicates.yaml` that realises the tasks' predicates on this data, and an optional
-      `refs.bib`. No patient data is ever committed.
+      A MEDS-DEV dataset is the recipe to build it, never the data: `src/MEDS_DEV/datasets/<name>/` with an ETL
+      command and the predicates that let tasks run on it. Adding a dataset brings three things to MEDS-DEV:
 
-      How can others get the data?
+      1. the **recipe** (`dataset.yaml`, `predicates.yaml`), so anyone with access can build it in MEDS format;
+      2. its **statistics**: dataset summary stats, and the cohort stats of each task on it, so others can
+         compare datasets and check their cohorts without access;
+      3. the **tasks** it supports, so models can be benchmarked on it.
+
+      Running models on it is a separate step, which you can do or leave to others with access. The access policy
+      goes in `dataset.yaml`:
     choices:
-      - label: Anyone, after an approval (e.g. PhysioNet)
-        help: access_policy public_with_approval
-        to: dataset-tasks
+      - label: Anyone, after an approval
+        help: e.g. PhysioNet credentialing (public_with_approval)
+        to: dataset-build
       - label: Anyone, no gating
-        help: access_policy public_unrestricted
-        to: dataset-tasks
-      - label: Only inside my institution
-        help: access_policy institutional, or private_single_use
+        help: public_unrestricted
+        to: dataset-build
+      - label: Only inside my institution or group
+        help: institutional, or private_single_use
         to: dataset-private
 
   - id: dataset-private
     title: A dataset others cannot access
     body: |
-      It can still join MEDS-DEV: its recipe is public, and the results computed on it are published like any
-      other. But only people with access can run models on it, so other contributors depend on you to run their
-      models. Say so in `access_details`, and consider offering to run new models (Contribute compute or data
-      access).
+      It can still join MEDS-DEV: its recipe is public, its statistics are published as aggregates, and the
+      results computed on it are published like any other. Only people with access can run models on it, so
+      others depend on you for that. Say so in `access_details`, and check that your data use agreement allows
+      publishing aggregate statistics.
     choices:
       - label: Continue with the dataset
+        to: dataset-build
+
+  - id: dataset-build
+    title: Write the dataset's recipe
+    body: |
+      In a fork of MEDS-DEV (`gh repo fork Medical-Event-Data-Standard/MEDS-DEV --clone`, then `uv sync`), add
+      `src/MEDS_DEV/datasets/<name>/`:
+
+      - `dataset.yaml`:
+        - `metadata`: `description`, `access_policy` (from the previous step), `contacts` (at least one), and
+          `access_details` if needed;
+        - `commands`: `build_full` and `build_demo`, shell commands that build the MEDS dataset from
+          `{temp_dir}` (intermediate files) into `{output_dir}`.
+      - `requirements.txt`: what the ETL needs (Python 3.11).
+      - `README.md`: the source, version and how to get access (see the templates folder).
+      - `predicates.yaml`: the ACES predicates tasks use, written with this dataset's codes (next step).
+      - `refs.bib` (optional): what to cite.
+
+      ```bash
+      uv run meds-dev-dataset dataset=<name> output_dir=$DATASET_DIR demo=True   # the demo build
+      uv run meds-dev-dataset dataset=<name> output_dir=$DATASET_DIR             # the full build
+      ```
+    links:
+      - label: Adding a dataset (README)
+        href: repo:README.md#adding-a-dataset
+      - label: "Example: MIMIC-IV"
+        href: repo:src/MEDS_DEV/datasets/MIMIC-IV
+      - label: README templates
+        href: repo:templates
+    choices:
+      - label: It builds
+        help: Now, which tasks can run on it
         to: dataset-tasks
-      - label: Offer to run models on it
-        to: compute-access
 
   - id: dataset-tasks
-    title: Which tasks transfer to your dataset?
+    title: Which tasks may transfer to your dataset?
     body: |
-      A task runs on your dataset once `predicates.yaml` defines its predicates. Ask-MEDS matches the predicates
-      that existing tasks use against your dataset's codes, so you can see which tasks transfer and what is
-      missing. Then list your dataset in each task's `supported_datasets`.
+      A task runs on your dataset once your `predicates.yaml` defines every predicate it uses (the task's page
+      lists them), and the task lists your dataset in `supported_datasets`. Tasks that many datasets already
+      define use common concepts (admissions, deaths, common labs) and transfer best: they come first below.
+      Compare with datasets like yours, and tick the tasks you will port. Ask-MEDS can match the predicates to
+      your codes.
+    widget: transfer
     links:
       - label: Ask-MEDS
         href: askmeds:home
-      - label: Adding a dataset (README)
-        href: repo:README.md#adding-a-dataset
-      - label: Open a dataset pull request
-        href: repo-issue:add-a-dataset.md
-    widget: coverage
+      - label: All tasks
+        href: ?view=tasks
     choices:
+      - label: Compute the statistics
+        help: Dataset summary and the cohort of each task
+        to: dataset-stats
       - label: I also need new tasks
-        to: task
-      - label: Run the models on it
-        to: results-run
+        to: task-source
+
+  - id: dataset-stats
+    title: Compute the dataset's statistics
+    body: |
+      Statistics let others understand and compare your dataset, and check their cohorts, without access to it.
+      Everything is aggregate: small cells are suppressed, counts rounded, and there are no subject identifiers.
+
+      1. **Dataset summary stats** (`meds_summary_stats`): published by the dataset's ETL repository, and shown on
+         the MEDS website and on this site's dataset page.
+      2. **Cohort stats** for each task you ported: one file per task in MEDS-DEV, under
+         `cohort_stats/<dataset>/<version>/<task>.json`, committed with the dataset's pull request.
+      3. **Restricted data**: run `check_MEDS_cohort_release` over the whole batch before publishing, and check
+         that the data use agreement allows publishing aggregates. The release ledger holds subject IDs: it stays
+         with the data.
+    widget: stats
+    links:
+      - label: Cohort stats rules (MEDS-DEV)
+        href: repo:cohort_stats/README.md
+      - label: meds_summary_stats
+        href: https://github.com/Medical-Event-Data-Standard/meds_summary_stats
+      - label: MEDS datasets page
+        href: https://medical-event-data-standard.github.io/datasets
+    choices:
+      - label: Open the pull request
+        to: dataset-pr
+
+  - id: dataset-pr
+    title: Open the dataset's pull request
+    body: |
+      One pull request against `dev` with the dataset folder, your dataset added to the `supported_datasets` of
+      each ported task, and their cohort stats. Say in it who can access the data and that publishing aggregates
+      is allowed. Then, models can be run on it, by you or by others with access.
+    links:
+      - label: Open a dataset issue (to discuss first)
+        href: repo-issue:add-a-dataset.md
+    choices:
+      - label: I will run models on it
+        to: model-data
+      - label: Others with access should run them
+        to: compute-access
+      - label: Add new tasks for it
+        to: task-source
 
   # ---------------------------------------------------------------- Results
   - id: results
@@ -386,31 +676,17 @@ steps:
       result (`--reason`), so readers can tell a new number from a check of an old one.
     choices:
       - label: New results
-        help: A model × task × dataset that has no result yet, e.g. a new task or dataset
-        to: results-run
+        help: A model × task × dataset with no result yet, e.g. a new task or dataset
+        to: model-data
       - label: Reproducing a published result
         help: Same setup, checking the number holds
-        to: results-run
+        to: model-data
       - label: Different hardware or software
         help: Does it hold on another GPU, library version or cluster?
-        to: results-run
+        to: model-data
       - label: A correction
         help: An earlier result was wrong (a bug, a wrong config)
-        to: results-run
-
-  - id: results-run
-    title: Run and pack the results
-    body: |
-      For each task and dataset: build the labels with `meds-dev-task`, run the model with `meds-dev-model`,
-      evaluate with `meds-dev-evaluation`, then `meds-dev-pack-result`. Keep the job's time and memory in the
-      result if you can: others use them to plan reruns.
-    widget: compute
-    links:
-      - label: Running MEDS-DEV (README)
-        href: repo:README.md#using-existing-meds-dev-datasets-tasks-or-models
-    choices:
-      - label: Submit them
-        to: submit
+        to: model-data
 
   # ---------------------------------------------------------------- Explore
   - id: explore
@@ -446,11 +722,11 @@ steps:
     widget: contact
     choices:
       - label: I'm ready to run models now
-        to: results-run
+        to: model-data
 
   # ---------------------------------------------------------------- Other
   - id: other
-    title: Other ways to contribute
+    title: What else would you like to do?
     choices:
       - label: Add a metric or an analysis
         help: Calibration, fairness, subgroups, cost
@@ -494,7 +770,7 @@ steps:
       - label: MEDS-DEV issues
         href: contact:github
       - label: Website issues
-        href: https://github.com/McDermottHealthAI/MEDS-DEV-Website/issues
+        href: https://github.com/McDermottHealthAI/MEDS-DEV/issues
       - label: ehr-task-audit
         href: https://github.com/florian6973/ehr-task-audit
 
@@ -514,14 +790,14 @@ steps:
   - id: other-paper
     title: List a paper that uses MEDS-DEV
     body: |
-      If your paper reports MEDS-DEV results (released model, submitted results), or defines tasks MEDS-DEV
+      If your paper reports MEDS-DEV results (model in MEDS-DEV, results submitted), or defines tasks MEDS-DEV
       implements, it can be listed on the Benchmarks & papers page. Open an issue or a pull request on the
       website repository with the paper's link and the MEDS-DEV tasks, datasets and models it uses.
     links:
       - label: Benchmarks & papers
         href: ?view=papers
       - label: Website pull requests
-        href: https://github.com/McDermottHealthAI/MEDS-DEV-Website/pulls
+        href: https://github.com/McDermottHealthAI/MEDS-DEV/pulls
 
   - id: other-code
     title: Improve MEDS-DEV's code or this website
@@ -532,9 +808,9 @@ steps:
       - label: MEDS-DEV repository
         href: "repo:"
       - label: Website repository
-        href: https://github.com/McDermottHealthAI/MEDS-DEV-Website
+        href: https://github.com/McDermottHealthAI/MEDS-DEV
       - label: Contributing conventions
-        href: https://github.com/McDermottHealthAI/MEDS-DEV-Website/blob/main/CONTRIBUTORS.md
+        href: https://github.com/McDermottHealthAI/MEDS-DEV/blob/main/CONTRIBUTORS.md
 
   - id: contact
     title: Talk to the team
