@@ -1,4 +1,19 @@
 /**
+ * Where to reach the MEDS-DEV team (the Contribute guide's "Talk to the team"). A `null` value is shown as
+ * "coming soon" (not clickable) until it is filled in here.
+ */
+export const CONTACT = {
+  /** GitHub issues on MEDS-DEV: public questions and proposals. */
+  github: "https://github.com/Medical-Event-Data-Standard/MEDS-DEV/issues" as string | null,
+  /** GitHub Discussions on MEDS-DEV. */
+  discussions: "https://github.com/Medical-Event-Data-Standard/MEDS-DEV/discussions" as string | null,
+  /** An invitation link to the team's Slack workspace. */
+  slack: null as string | null,
+  /** The team's email, as a `mailto:` link. */
+  email: null as string | null,
+};
+
+/**
  * Links to Ask-MEDS, in one place. Ask-MEDS is not public yet, so every link is a PLACEHOLDER:
  * while a value is `null` the site shows the link as "coming soon" (not clickable). Fill in a URL here
  * and every page that uses it becomes a real link.
