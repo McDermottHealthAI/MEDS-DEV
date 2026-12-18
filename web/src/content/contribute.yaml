@@ -815,6 +815,6 @@ steps:
   - id: contact
     title: Talk to the team
     body: |
-      Questions, proposals, offers to run models: reach us where it suits you. Public questions on GitHub help the
-      next person with the same question.
+      Questions, proposals, offers to run models: please prefer **GitHub issues or Discussions**, where the answer
+      helps the next person with the same question. Use email only for what cannot be public, such as data access.
     widget: contact

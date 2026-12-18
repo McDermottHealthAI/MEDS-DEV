@@ -9,8 +9,8 @@ export const CONTACT = {
   discussions: "https://github.com/Medical-Event-Data-Standard/MEDS-DEV/discussions" as string | null,
   /** An invitation link to the team's Slack workspace. */
   slack: null as string | null,
-  /** The team's email, as a `mailto:` link. */
-  email: null as string | null,
+  /** The team's email, as a `mailto:` link: for what cannot be public (GitHub issues or Discussions preferred). */
+  email: "mailto:mm6677@cumc.columbia.edu" as string | null,
 };
 
 /**

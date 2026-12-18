@@ -920,10 +920,10 @@ function BrowserSubmit() {
 }
 
 const CONTACTS: [string, string, string][] = [
+  ["github", "GitHub issues (preferred)", "Questions, bugs and proposals, in public: the answer helps the next person too"],
+  ["discussions", "GitHub Discussions (preferred)", "Open-ended ideas, e.g. a new modality"],
   ["slack", "Slack", "Chat with the team and other contributors"],
-  ["email", "Email", "For anything that should not be public"],
-  ["github", "GitHub issues", "Questions, bugs and proposals, in public"],
-  ["discussions", "GitHub Discussions", "Open-ended ideas, e.g. a new modality"],
+  ["email", "Email: mm6677@cumc.columbia.edu", "Only for what cannot be public, e.g. data access"],
 ];
 
 function Contacts() {
