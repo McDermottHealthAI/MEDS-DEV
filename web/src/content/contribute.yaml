@@ -72,8 +72,8 @@ steps:
         **To take part in the benchmark, your model must be tested on exactly the same things as every other
         model, and anyone must be able to reproduce your numbers.** In practice:
 
-        - **Your model's code is publicly available**: a public repository or a released package (e.g. on PyPI),
-          with any weights it downloads. The code itself stays in your repository.
+        - **Your model's code is publicly available**: a public repository or a released package (e.g. on PyPI).
+          The code itself stays in your repository.
         - **MEDS-DEV gets a small folder that runs it**: `src/MEDS_DEV/models/<name>/`, with a `model.yaml` that
           installs your code and calls it, added through a pull request.
         - **Results come from MEDS-DEV's own commands**, on its task definitions and splits, and are submitted.
@@ -336,7 +336,9 @@ steps:
     widget: matrix
     choices:
       - label: Estimate the compute
+        help: With these runs selected
         to: model-compute
+        primary: true
       - label: A dataset I use is missing
         help: Add it to MEDS-DEV first
         to: dataset
@@ -515,8 +517,6 @@ steps:
       - **Cohort stats** for each supported dataset you can access: `extract_MEDS_cohort_stats` writes
         `cohort_stats/<dataset>/<version>/<task>.json` (aggregates only; see the README there).
     links:
-      - label: ehr-task-audit
-        href: https://github.com/florian6973/ehr-task-audit
       - label: Cohort stats (MEDS-DEV)
         href: repo:cohort_stats/README.md
       - label: Open a task pull request
@@ -539,7 +539,7 @@ steps:
 
   # ---------------------------------------------------------------- Datasets
   - id: dataset
-    title: Who can access your dataset?
+    title: Add a dataset
     body: |
       A MEDS-DEV dataset is the recipe to build it, never the data: `src/MEDS_DEV/datasets/<name>/` with an ETL
       command and the predicates that let tasks run on it. Adding a dataset brings three things to MEDS-DEV:
@@ -549,28 +549,10 @@ steps:
          compare datasets and check their cohorts without access;
       3. the **tasks** it supports, so models can be benchmarked on it.
 
-      Running models on it is a separate step, which you can do or leave to others with access. The access policy
-      goes in `dataset.yaml`:
+      Running models on it is a separate step, which you can do or leave to others with access. The recipe is the
+      same whoever can access the data; access only changes what you check before publishing statistics.
     choices:
-      - label: Anyone, after an approval
-        help: e.g. PhysioNet credentialing (public_with_approval)
-        to: dataset-build
-      - label: Anyone, no gating
-        help: public_unrestricted
-        to: dataset-build
-      - label: Only inside my institution or group
-        help: institutional, or private_single_use
-        to: dataset-private
-
-  - id: dataset-private
-    title: A dataset others cannot access
-    body: |
-      It can still join MEDS-DEV: its recipe is public, its statistics are published as aggregates, and the
-      results computed on it are published like any other. Only people with access can run models on it, so
-      others depend on you for that. Say so in `access_details`, and check that your data use agreement allows
-      publishing aggregate statistics.
-    choices:
-      - label: Continue with the dataset
+      - label: Write the recipe
         to: dataset-build
 
   - id: dataset-build
@@ -580,8 +562,16 @@ steps:
       `src/MEDS_DEV/datasets/<name>/`:
 
       - `dataset.yaml`:
-        - `metadata`: `description`, `access_policy` (from the previous step), `contacts` (at least one), and
-          `access_details` if needed;
+        - `metadata`: `description`, `contacts` (at least one), and `access_policy`, one of:
+
+          | `access_policy` | Who can get the data |
+          | --- | --- |
+          | `public_with_approval` | anyone, after an approval (e.g. PhysioNet credentialing) |
+          | `public_unrestricted` | anyone, no gating |
+          | `institutional` | anyone within one institution or department |
+          | `private_single_use` | only one group or project |
+          | `other` | explain it in `access_details` |
+
         - `commands`: `build_full` and `build_demo`, shell commands that build the MEDS dataset from
           `{temp_dir}` (intermediate files) into `{output_dir}`.
       - `requirements.txt`: what the ETL needs (Python 3.11).
@@ -593,6 +583,10 @@ steps:
       uv run meds-dev-dataset dataset=<name> output_dir=$DATASET_DIR demo=True   # the demo build
       uv run meds-dev-dataset dataset=<name> output_dir=$DATASET_DIR             # the full build
       ```
+
+      A dataset only you can access still joins MEDS-DEV: its recipe is public, its statistics are published as
+      aggregates, and results on it are published like any other; only you (or others with access) can run models
+      on it.
     links:
       - label: Adding a dataset (README)
         href: repo:README.md#adding-a-dataset
@@ -636,9 +630,9 @@ steps:
          the MEDS website and on this site's dataset page.
       2. **Cohort stats** for each task you ported: one file per task in MEDS-DEV, under
          `cohort_stats/<dataset>/<version>/<task>.json`, committed with the dataset's pull request.
-      3. **Restricted data**: run `check_MEDS_cohort_release` over the whole batch before publishing, and check
-         that the data use agreement allows publishing aggregates. The release ledger holds subject IDs: it stays
-         with the data.
+      3. **Restricted data** (any `access_policy` but `public_unrestricted`): check that the data use agreement
+         allows publishing aggregate statistics, and run `check_MEDS_cohort_release` over the whole batch before
+         publishing. The release ledger holds subject IDs: it stays with the data.
     widget: stats
     links:
       - label: Cohort stats rules (MEDS-DEV)
@@ -763,7 +757,7 @@ steps:
     title: Report a problem
     body: |
       - **A task definition** (leakage, a wrong predicate, a cohort that does not match its source): open a
-        MEDS-DEV issue naming the task and dataset. An ehr-task-audit report helps.
+        MEDS-DEV issue naming the task and dataset.
       - **A result** you cannot reproduce: open an issue with your rerun's result file and setup.
       - **This website**: open an issue on the website repository.
     links:
@@ -771,8 +765,6 @@ steps:
         href: contact:github
       - label: Website issues
         href: https://github.com/McDermottHealthAI/MEDS-DEV/issues
-      - label: ehr-task-audit
-        href: https://github.com/florian6973/ehr-task-audit
 
   - id: other-modality
     title: Add a data modality
@@ -784,7 +776,7 @@ steps:
       - label: MEDS
         href: https://medical-event-data-standard.github.io
     choices:
-      - label: Start the discussion
+      - label: Talk to the team
         to: contact
 
   - id: other-paper

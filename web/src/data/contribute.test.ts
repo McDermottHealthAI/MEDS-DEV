@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ASK_MEDS, CONTACT } from "../content/links";
 import {
   askQuestionUrl,
+  estimateRuns,
   localScript,
   parseGuide,
   prefilledResultIssue,
@@ -38,6 +39,10 @@ describe("the bundled guide", () => {
   it("only uses contact and Ask-MEDS keys that links.ts defines", () => {
     const keys = Object.fromEntries(Object.entries(ASK_MEDS).filter(([, v]) => typeof v !== "function"));
     expect(unknownLinkKeys(guide, { repo: "x/y", contact: CONTACT, askMeds: keys as Record<string, string | null> })).toEqual([]);
+  });
+
+  it("marks estimating the compute as the usual step after choosing runs", () => {
+    expect(guide.steps.get("model-data")!.choices.find((c) => c.primary)?.to).toBe("model-compute");
   });
 
   it("offers every path from the plan at the start", () => {
@@ -189,6 +194,35 @@ describe("generated scripts", () => {
     expect(s).toContain("  a/x\n)");
     expect(s).toContain("-o cohort_stats/$DATASET/$VERSION/$TASK.json --task-config src/MEDS_DEV/tasks/$TASK.yaml");
     expect(statsScript("", [])).toContain("DATASET=MY_DATASET");
+  });
+});
+
+describe("estimateRuns", () => {
+  const dc = (dataset: string, walls: Record<string, number>, shared?: number) =>
+    ({
+      dataset,
+      shared: shared === undefined ? [] : [{ wallSeconds: shared, peakMemoryBytes: 100, results: 1 }],
+      tasks: Object.entries(walls).map(([task, wallSeconds]) => ({ task, wallSeconds, peakMemoryBytes: 10, failed: false, subset: false })),
+      memory: { n: 1, median: 10, max: 10, total: 10 },
+      hardware: ["8 CPUs"],
+    }) as unknown as import("./modelCompute").DatasetCompute;
+
+  it("adds each task's own run, the mean for the others, and the shared steps once", () => {
+    const [e] = estimateRuns([dc("D1", { a: 100, b: 300 }, 1000)], new Map([["D1", ["a", "b", "c"]]]));
+    expect(e.recorded).toBe(2);
+    expect(e.perTask).toEqual({ median: 200, min: 100, max: 300 });
+    expect(e.shared).toBe(1000);
+    expect(e.total).toBe(100 + 300 + 200 + 1000);
+    expect(e.memory).toBe(100);
+    expect(e.borrowed).toBe(false);
+  });
+
+  it("borrows from the model's other datasets when it has no record on this one", () => {
+    const [e] = estimateRuns([dc("D1", { a: 100, b: 300 }, 1000), dc("D2", { a: 200 }, 3000)], new Map([["D3", ["a", "b"]]]));
+    expect(e.borrowed).toBe(true);
+    expect(e.recorded).toBe(0);
+    expect(e.shared).toBe(2000);
+    expect(e.total).toBe(2 * 200 + 2000);
   });
 });
 

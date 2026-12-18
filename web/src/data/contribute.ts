@@ -4,6 +4,7 @@
  * step's breadcrumb, and turns the YAML's short link forms into addresses.
  */
 import { parse } from "yaml";
+import type { DatasetCompute } from "./modelCompute";
 
 export const WIDGETS = ["datasets", "matrix", "transfer", "compute", "runLocal", "runCluster", "stats", "submit", "contact", "modelCheck"] as const;
 export type Widget = (typeof WIDGETS)[number];
@@ -12,6 +13,8 @@ export interface Choice {
   label: string;
   help?: string;
   to: string;
+  /** The usual next step: shown first and highlighted. */
+  primary?: boolean;
 }
 
 export interface StepLink {
@@ -79,7 +82,7 @@ export function parseGuide(text: string): Guide {
     const choices = list(s.choices).flatMap((ch, j) => {
       const label = str(rec(ch).label);
       const to = str(rec(ch).to);
-      if (label && to) return [{ label, to, help: str(rec(ch).help) }];
+      if (label && to) return [{ label, to, help: str(rec(ch).help), primary: rec(ch).primary === true }];
       problems.push(`step ${id}: choice #${j + 1} needs a label and a to`);
       return [];
     });
@@ -348,7 +351,10 @@ export function slurmScripts(model: string, runs: Map<string, string[]>, o: Slur
     "",
     'run_dataset "$@"',
   ].join("\n");
-  const lines = ["# Submit one job per dataset (edit partition, account and resources to your cluster)."];
+  const lines = [
+    "# One job per dataset. --time is the job's time limit: 1.5x the compute estimate, or 24 h without one.",
+    "# Add your cluster's --partition / --account as needed.",
+  ];
   if (!runs.size) lines.push("# Pick datasets and tasks above.");
   for (const [d, tasks] of runs) {
     const h = Math.max(1, Math.ceil(o.hoursBy?.get(d) ?? o.hours ?? 24));
@@ -414,4 +420,61 @@ export function askQuestionUrl(websiteRepo: string, step: Pick<Step, "id" | "tit
     labels: "contribute-guide",
   });
   return `https://github.com/${websiteRepo}/issues/new?${q.toString()}`;
+}
+
+// ------------------------------------------------------------------ Compute estimate
+
+export interface RunEstimate {
+  dataset: string;
+  tasks: number;
+  /** Selected tasks whose own run on this dataset is recorded (the others use the mean per task). */
+  recorded: number;
+  /** One task's run (labels, training, prediction): median, fastest and slowest recorded, in seconds. */
+  perTask?: { median: number; min: number; max: number };
+  /** The dataset-level steps (e.g. pretraining), run once and shared by every task, in seconds. */
+  shared?: number;
+  /** The shared steps once, plus every selected task's run (recorded, else the mean), in seconds. */
+  total?: number;
+  /** The largest peak memory of a run or of the shared steps, in bytes. */
+  memory?: number;
+  hardware: string[];
+  /** No record on this dataset: the numbers come from the model's runs on its other datasets. */
+  borrowed: boolean;
+}
+
+const nums = (xs: (number | undefined)[]) => xs.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/** What `runs` (dataset -> tasks) cost a model, from its recorded compute per dataset (`per`). */
+export function estimateRuns(per: readonly DatasetCompute[], runs: Map<string, string[]>): RunEstimate[] {
+  const allTaskWalls = nums(per.flatMap((d) => d.tasks.map((t) => t.wallSeconds)));
+  const allShared = nums(per.map((d) => d.shared[0]?.wallSeconds));
+  return [...runs].map(([dataset, tasks]) => {
+    const d = per.find((x) => x.dataset === dataset);
+    const own = new Map(d?.tasks.flatMap((t) => (t.wallSeconds !== undefined ? [[t.task, t.wallSeconds] as const] : [])) ?? []);
+    const borrowed = own.size === 0;
+    const walls = borrowed ? allTaskWalls : [...own.values()];
+    const mean = walls.length ? walls.reduce((a, b) => a + b, 0) / walls.length : undefined;
+    const shared = borrowed ? (allShared.length ? median(allShared) : undefined) : d?.shared[0]?.wallSeconds;
+    const recorded = tasks.filter((t) => own.has(t)).length;
+    const total = mean === undefined ? undefined : tasks.reduce((s, t) => s + (own.get(t) ?? mean), 0) + (shared ?? 0);
+    const memory = nums(
+      borrowed ? per.flatMap((x) => [x.memory?.max, x.shared[0]?.peakMemoryBytes]) : [d?.memory?.max, d?.shared[0]?.peakMemoryBytes],
+    );
+    return {
+      dataset,
+      tasks: tasks.length,
+      recorded,
+      perTask: walls.length ? { median: median(walls), min: Math.min(...walls), max: Math.max(...walls) } : undefined,
+      shared,
+      total,
+      memory: memory.length ? Math.max(...memory) : undefined,
+      hardware: d?.hardware.length ? d.hardware : [...new Set(per.flatMap((x) => x.hardware))],
+      borrowed,
+    };
+  });
 }

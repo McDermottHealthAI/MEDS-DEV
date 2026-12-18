@@ -1215,3 +1215,6 @@ summary code { overflow-wrap: anywhere; }
 .contribute__bad { color: var(--ifm-color-danger); font-size: var(--fs-sm); }
 .contribute .field--narrow input { min-width: 0; width: 6rem; }
 .contribute table code { font-size: 0.85em; }
+.contribute__primary { grid-column: 1 / -1; }
+.contribute__choice--primary { border-color: var(--ifm-color-primary); background: var(--ifm-color-emphasis-100); }
+.contribute__usual { margin-right: 0.5rem; font-size: 0.7rem; vertical-align: middle; }

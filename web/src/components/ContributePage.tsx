@@ -3,6 +3,7 @@ import guideYaml from "../content/contribute.yaml?raw";
 import { ASK_MEDS, CONTACT } from "../content/links";
 import {
   EMPTY_SELECTION,
+  estimateRuns,
   SUBMIT_REASONS,
   askQuestionUrl,
   localScript,
@@ -19,6 +20,7 @@ import {
   type LinkTargets,
   type Selection,
   type Step,
+  type RunEstimate,
   type Widget,
 } from "../data/contribute";
 import { formatBytes, formatDuration } from "../data/cost";
@@ -203,17 +205,20 @@ export function ContributePage({ registry, rows, repo }: { registry: Registry; r
             <section className="contribute__next" aria-label="Next step">
               <h3>{step.choices.length === 1 ? "Next step" : "Next step: choose the answer that fits"}</h3>
               <ul className="contribute__choices">
-                {step.choices.map((c) => (
-                  <li key={c.to + c.label}>
+                {[...step.choices.filter((c) => c.primary), ...step.choices.filter((c) => !c.primary)].map((c) => (
+                  <li key={c.to + c.label} className={c.primary ? "contribute__primary" : undefined}>
                     <a
-                      className="contribute__choice"
+                      className={`contribute__choice${c.primary ? " contribute__choice--primary" : ""}`}
                       href={stepHref(c.to, ids)}
                       onClick={(e) => {
                         e.preventDefault();
                         navigateTo(stepHref(c.to, ids));
                       }}
                     >
-                      <span className="contribute__choice-label">{c.label} →</span>
+                      <span className="contribute__choice-label">
+                        {c.primary && <span className="badge badge--primary contribute__usual">Usual next step</span>}
+                        {c.label} →
+                      </span>
                       {c.help && <span className="contribute__choice-help">{c.help}</span>}
                     </a>
                   </li>
@@ -629,50 +634,23 @@ function ModelSelect({ label = "Model" }: { label?: string }) {
   );
 }
 
-interface DatasetEstimate {
-  dataset: string;
-  tasks: number;
-  /** Seconds: the shared steps once, plus the median task run times the number of tasks. */
-  wall?: number;
-  memory?: number;
-  hardware: string[];
-  /** No record on this dataset: the numbers come from the model's runs on its other datasets. */
-  borrowed: boolean;
-}
-
-const medianOf = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : undefined);
-
-/** The chosen model's recorded compute, scaled to the selected runs. */
-function useEstimate(): DatasetEstimate[] {
+/** The chosen model's recorded compute, applied to the selected runs. */
+function useEstimate(): RunEstimate[] {
   const { rows, sel, overview, model } = useGuide();
   return useMemo(() => {
     if (!model) return [];
     const accepted = rows.filter((r) => r.source === "accepted" && !r.isDemo);
-    const per = modelCompute(accepted, model);
-    const fallbackTask = medianOf(per.flatMap((d) => (d.wall ? [d.wall.median] : [])));
-    const fallbackShared = medianOf(per.flatMap((d) => (d.shared[0]?.wallSeconds !== undefined ? [d.shared[0].wallSeconds] : [])));
-    const fallbackMem = medianOf(per.flatMap((d) => (d.memory ? [d.memory.max] : [])));
-    return [...selectedRuns(sel, overview.tasks)].map(([dataset, tasks]) => {
-      const d = per.find((x) => x.dataset === dataset);
-      const task = d?.wall?.median ?? fallbackTask;
-      const shared = d?.wall ? d.shared[0]?.wallSeconds : fallbackShared;
-      return {
-        dataset,
-        tasks: tasks.length,
-        wall: task !== undefined ? task * tasks.length + (shared ?? 0) : undefined,
-        memory: d?.memory?.max ?? fallbackMem,
-        hardware: d?.hardware.length ? d.hardware : [...new Set(per.flatMap((x) => x.hardware))],
-        borrowed: !d?.wall,
-      };
-    });
+    return estimateRuns(modelCompute(accepted, model), selectedRuns(sel, overview.tasks));
   }, [rows, sel, overview, model]);
 }
+
+const dur = (s: number | undefined) => (s === undefined ? "–" : formatDuration(s));
 
 function ComputeEstimate() {
   const { model, sel, overview } = useGuide();
   const est = useEstimate();
   const runs = selectedRuns(sel, overview.tasks);
-  const total = est.reduce((s, e) => s + (e.wall ?? 0), 0);
+  const total = est.reduce((s, e) => s + (e.total ?? 0), 0);
   return (
     <section className="contribute__widget" aria-label="Compute estimate">
       <div className="contribute__fields">
@@ -691,25 +669,44 @@ function ComputeEstimate() {
               <thead>
                 <tr>
                   <th>Dataset</th>
-                  <th>Tasks</th>
-                  <th title="Shared steps (e.g. pretraining) once, plus the median task run times the number of tasks">Wall time</th>
-                  <th title="Largest peak memory of one run">Peak memory</th>
+                  <th title="Selected tasks; how many have this model's own run recorded">Tasks (recorded)</th>
+                  <th title="One task's run: its labels, training and prediction. Median, and fastest to slowest">One task</th>
+                  <th title="Dataset-level steps such as pretraining: run once, shared by every task">Shared, once</th>
+                  <th title="Shared steps once, plus each selected task's run (its own record, else the mean), one after another">Total</th>
+                  <th title="Largest peak memory of a run or of the shared steps">Peak memory</th>
                   <th>Hardware it ran on</th>
                 </tr>
               </thead>
               <tbody>
                 {est.map((e) => (
                   <tr key={e.dataset}>
-                    <td>{e.dataset}</td>
-                    <td>{e.tasks}</td>
                     <td>
-                      {e.wall !== undefined ? formatDuration(e.wall) : "no record"}
-                      {e.borrowed && e.wall !== undefined && (
-                        <span className="muted small" title="No record on this dataset: from the model's runs on other datasets">
+                      {e.dataset}
+                      {e.borrowed && e.perTask && (
+                        <span className="muted small" title="No record on this dataset: from the model's runs on its other datasets">
                           {" "}
                           (from other datasets)
                         </span>
                       )}
+                    </td>
+                    <td>
+                      {e.tasks} ({e.recorded})
+                    </td>
+                    <td>
+                      {e.perTask ? (
+                        <>
+                          {formatDuration(e.perTask.median)}{" "}
+                          <span className="muted small">
+                            ({formatDuration(e.perTask.min)}–{formatDuration(e.perTask.max)})
+                          </span>
+                        </>
+                      ) : (
+                        "no record"
+                      )}
+                    </td>
+                    <td>{dur(e.shared)}</td>
+                    <td>
+                      <strong>{dur(e.total)}</strong>
                     </td>
                     <td>{e.memory !== undefined ? formatBytes(e.memory) : "–"}</td>
                     <td className="small">{e.hardware.join("; ") || "–"}</td>
@@ -719,8 +716,10 @@ function ComputeEstimate() {
               {est.length > 1 && (
                 <tfoot>
                   <tr>
-                    <th>Total</th>
+                    <th>All datasets</th>
                     <th>{est.reduce((s, e) => s + e.tasks, 0)}</th>
+                    <th />
+                    <th />
                     <th>{total ? formatDuration(total) : "–"}</th>
                     <th colSpan={2} />
                   </tr>
@@ -729,8 +728,8 @@ function ComputeEstimate() {
             </table>
           </div>
           <p className="small muted">
-            From the job accounting that accepted results carry: a rough guide, since datasets differ in size. On one machine the tasks run one after another;
-            on a cluster, datasets run in parallel.
+            From the job accounting that accepted results carry. The total runs the tasks one after another, as the generated scripts do; datasets can run
+            in parallel on a cluster. Datasets differ in size, so numbers borrowed from other datasets are a rough guide.
           </p>
         </>
       )}
@@ -742,7 +741,11 @@ function RunScript({ where }: { where: "local" | "cluster" }) {
   const { model, sel, overview } = useGuide();
   const runs = selectedRuns(sel, overview.tasks);
   const est = useEstimate();
-  const hoursBy = new Map(est.filter((e) => e.wall !== undefined).map((e) => [e.dataset, (e.wall! / 3600) * 1.5]));
+  const [hours, setHours] = useState("");
+  const fixed = Number(hours) > 0 ? Number(hours) : undefined;
+  const hoursBy = new Map(
+    est.flatMap((e): [string, number][] => (fixed !== undefined ? [[e.dataset, fixed]] : e.total !== undefined ? [[e.dataset, (e.total / 3600) * 1.5]] : [])),
+  );
   const [gpus, setGpus] = useState(1);
   const [cpus, setCpus] = useState(8);
   const [mem, setMem] = useState(64);
@@ -767,6 +770,10 @@ function RunScript({ where }: { where: "local" | "cluster" }) {
               <span className="field__label">Memory (GB)</span>
               <input type="number" min={1} value={mem} onChange={(e) => setMem(Number(e.target.value))} />
             </label>
+            <label className="field field--narrow" title="The --time of each job. Empty: 1.5× the compute estimate of its dataset, or 24 h without one">
+              <span className="field__label">Hours per job</span>
+              <input type="number" min={1} value={hours} placeholder="auto" onChange={(e) => setHours(e.target.value)} />
+            </label>
           </>
         )}
       </div>
@@ -779,7 +786,7 @@ function RunScript({ where }: { where: "local" | "cluster" }) {
       ) : (
         <>
           <CodeBlock label="meds_dev_job.sh: one job runs one dataset" text={slurm.job} />
-          <CodeBlock label={`Submit${hoursBy.size ? " (time asked: 1.5× the estimate)" : ""}`} text={slurm.submit} />
+          <CodeBlock label="Submit: one job per dataset; --time is each job's time limit" text={slurm.submit} />
         </>
       )}
     </section>
