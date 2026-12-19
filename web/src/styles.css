@@ -1168,6 +1168,7 @@ summary code { overflow-wrap: anywhere; }
 .contribute__callout--rules { border-left-width: 6px; }
 .contribute__widget { margin: 1rem 0; }
 .contribute__fields { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; }
+.contribute__fields textarea,
 .contribute__fields input:not([type="checkbox"]) { font: inherit; padding: 0.4rem 0.6rem; border: 1px solid var(--ifm-color-emphasis-400); border-radius: 4px; background: var(--surface); color: inherit; min-width: 14rem; }
 .contribute__notes { flex: 1 1 18rem; }
 .contribute__notes input { width: 100%; }
