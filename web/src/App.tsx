@@ -21,6 +21,7 @@ import { WeaknessView } from "./components/WeaknessView";
 import { CostView } from "./components/CostView";
 import { TaskPicker } from "./components/TaskPicker";
 import { PapersView } from "./components/PapersView";
+import { ContributePage } from "./components/ContributePage";
 import { CsvDownload } from "./components/CsvDownload";
 import { csvFileName } from "./data/csvExport";
 import { LiteratureProvider } from "./components/Literature";
@@ -728,6 +729,13 @@ export function App() {
 
         {page === "docs" && data && <DocsView cfg={cfg} />}
         {page === "api" && data && <ApiView cfg={cfg} />}
+
+        {page === "contribute" && data && (
+          <main className="container margin-vert--lg">
+            <h1>Contribute to MEDS-DEV</h1>
+            <ContributePage registry={data.registry} rows={data.rows} repo={cfg.repo} />
+          </main>
+        )}
 
         {page === "papers" && data && (
           <main className="container margin-vert--lg">

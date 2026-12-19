@@ -9,7 +9,7 @@ export const MEDS_SITE = "https://medical-event-data-standard.github.io";
 export const DOCS = `${MEDS_SITE}/docs/MEDS-DEV`;
 
 /** `explore` is a prototype reached only by its address (`?view=explore`): no navbar tab. */
-export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers" | "docs" | "api" | "explore";
+export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers" | "docs" | "api" | "contribute" | "explore";
 export const PAGES: [Page, string][] = [
   ["home", "Overview"],
   ["leaderboard", "Leaderboard"],
@@ -19,6 +19,7 @@ export const PAGES: [Page, string][] = [
   ["papers", "Benchmarks & papers"],
   ["docs", "Docs"],
   ["api", "API"],
+  ["contribute", "Contribute"],
 ];
 
 function External({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
