@@ -218,20 +218,19 @@ steps:
          coding agent from your paper and code; or follow the workflow by hand.
       2. **Pass the demo gates** in the generated repository (its tests and the demo run).
       3. **Release the package to PyPI** (or make the repository public), so MEDS-DEV can install a fixed version.
-      4. **Register it in your MEDS-DEV clone**, one profile at a time:
+      4. **Register it in your MEDS-DEV clone**, one profile at a time, pinned to the version you released:
 
          ```bash
-         uv run meds-algorithm-add-to-meds-dev --meds-dev /path/to/MEDS-DEV --name my_algorithm --profile probe
+         uv run meds-algorithm-add-to-meds-dev --meds-dev /path/to/MEDS-DEV --name my_algorithm --profile probe --pin
          ```
 
-         This writes `src/MEDS_DEV/models/my_algorithm__probe/`. If your package declares **several profiles**,
-         register each, then move them into the `<name>/<profile>/` layout (see *One model, several approaches*
-         in [Write the model.yaml](?view=contribute&step=model-yaml)):
-
-         ```bash
-         cd src/MEDS_DEV/models && mkdir -p my_algorithm
-         for p in probe finetune; do git mv my_algorithm__$p my_algorithm/$p; done
-         ```
+         This writes `src/MEDS_DEV/models/my_algorithm/probe/`, the model `my_algorithm/probe`: its `model.yaml`,
+         a `requirements.txt` that installs `<your package>==<version>` from PyPI, and a starter `README.md` to
+         complete. Register each profile your package declares; they share the `my_algorithm/` folder (see
+         *One model, several approaches* in [Write the model.yaml](?view=contribute&step=model-yaml)), and
+         `my_algorithm/README.md` lists them. Without `--pin`, `requirements.txt` installs your local checkout:
+         fine for trying it, but it cannot go into a pull request. This needs meds-algorithm 0.4.0a11 or later;
+         earlier versions write `my_algorithm__probe/` instead.
       5. **Check it** from MEDS-DEV: `uv run python scripts/smoke_test.py --model my_algorithm/probe` (the model's
          name is its path under `src/MEDS_DEV/models`).
       6. **Open the pull request** (public models only), before or after running it at scale. Each
