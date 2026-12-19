@@ -224,13 +224,22 @@ steps:
          uv run meds-algorithm-add-to-meds-dev --meds-dev /path/to/MEDS-DEV --name my_algorithm --profile probe
          ```
 
-         This writes `src/MEDS_DEV/models/my_algorithm__probe/`.
-      5. **Check it** from MEDS-DEV: `uv run python scripts/smoke_test.py --model my_algorithm__probe`.
-      6. **Open the pull request** (public models only), before or after running it at scale:
+         This writes `src/MEDS_DEV/models/my_algorithm__probe/`. If your package declares **several profiles**,
+         register each, then group them as MEDS-DEV's own models do: one folder for the model, one subfolder per
+         approach (see *One model, several approaches* in [Write the model.yaml](?view=contribute&step=model-yaml)):
 
          ```bash
-         meds-dev-submit --model-dir src/MEDS_DEV/models/my_algorithm__probe          # prints the plan
-         meds-dev-submit --model-dir src/MEDS_DEV/models/my_algorithm__probe --yes    # forks and opens it
+         cd src/MEDS_DEV/models && mkdir -p my_algorithm
+         git mv my_algorithm__probe my_algorithm/lp && git mv my_algorithm__finetune my_algorithm/ft
+         ```
+      5. **Check it** from MEDS-DEV: `uv run python scripts/smoke_test.py --model my_algorithm/lp` (the model's
+         name is its path under `src/MEDS_DEV/models`).
+      6. **Open the pull request** (public models only), before or after running it at scale. Each
+         approach is a model, with its own pull request: run this for each subfolder.
+
+         ```bash
+         meds-dev-submit --model-dir src/MEDS_DEV/models/my_algorithm/lp          # prints the plan
+         meds-dev-submit --model-dir src/MEDS_DEV/models/my_algorithm/lp --yes    # forks and opens it
          ```
     links:
       - label: Implementation prompt builder
@@ -266,6 +275,29 @@ steps:
 
       `preprocess_data` and `pretrain` run once per dataset and are shared by every task (and `preprocess_data`
       may be left out); the other steps run once per task. The last step writes the predictions.
+
+      **One model, several approaches.** A `model.yaml` has exactly one profile. If your model can be used in
+      several ways (trained from scratch, fine-tuned, probed, zero-shot), give each its own subfolder, with its
+      own `model.yaml`, `requirements.txt` and `README.md`, and keep a `README.md` in the parent that compares
+      them:
+
+      ```text
+      src/MEDS_DEV/models/my_model/
+      ├── README.md            # what the model is; a table of its approaches
+      ├── sup/                 # profile: supervised
+      │   ├── model.yaml
+      │   ├── requirements.txt
+      │   └── README.md
+      ├── ft/                  # profile: finetune
+      ├── lp/                  # profile: probe
+      └── zs/                  # profile: zero_shot_materialized
+      ```
+
+      Each subfolder is a model of its own, named by its path (`my_model/ft`): it is run, submitted and ranked
+      separately, so the leaderboard compares the approaches. Approaches that share a profile but differ in
+      settings (e.g. two sizes, or two classifiers on the same features) are split the same way. Examples:
+      [`eic_ar`](src/MEDS_DEV/models/eic_ar) (four profiles), [`motor`](src/MEDS_DEV/models/motor) (finetune and
+      probe), [`meds_tab`](src/MEDS_DEV/models/meds_tab) (three supervised variants), [`curiosity`](src/MEDS_DEV/models/curiosity) (two sizes).
 
       **Variables** MEDS-DEV fills in a command:
 
