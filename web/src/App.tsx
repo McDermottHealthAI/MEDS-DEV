@@ -22,6 +22,8 @@ import { CostView } from "./components/CostView";
 import { TaskPicker } from "./components/TaskPicker";
 import { PapersView } from "./components/PapersView";
 import { ContributePage } from "./components/ContributePage";
+import { CsvDownload } from "./components/CsvDownload";
+import { csvFileName } from "./data/csvExport";
 import { LiteratureProvider } from "./components/Literature";
 import { ResultDrawer } from "./components/ResultDrawer";
 import { TaskPage } from "./components/TaskPage";
@@ -435,6 +437,24 @@ export function App() {
               ))}
             </ul>
 
+            <div className="lb-export">
+              <CsvDownload
+                rows={() => (taskView && taskSubset ? lbRows.filter((r) => chosenTasks.includes(r.task)) : lbRows)}
+                fileName={csvFileName("meds-dev", lbView, multi ? undefined : activeDataset, metric)}
+                options={{ weightings: [weighting], metricFirst: metric, modelLabel }}
+                title="The results shown here (datasets, tasks, sources and coverage as chosen), one row per result, every metric under the chosen weighting"
+              >
+                Download CSV
+              </CsvDownload>
+              <CsvDownload
+                rows={() => data.rows.filter((r) => r.source !== "local")}
+                fileName={csvFileName("meds-dev", "all-results")}
+                options={{ metricFirst: metric, modelLabel }}
+                title="Every submitted result (accepted and pending, demo datasets included), every metric under every weighting"
+              >
+                All results (CSV)
+              </CsvDownload>
+            </div>
             <p>
               {lbRows.length} results from {modelsShown} models on {tasksShown} tasks in{" "}
               {multi ? (
