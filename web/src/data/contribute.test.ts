@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ASK_MEDS, CONTACT } from "../content/links";
@@ -133,13 +135,40 @@ describe("resolveLink", () => {
 
 describe("submitCommand", () => {
   it("is a dry run on a results folder by default", () => {
-    expect(submitCommand({ results: "" })).toBe("meds-dev-submit results/");
+    expect(submitCommand({ results: "" })).toBe("meds-dev-submit -- results/");
+    expect(submitCommand({ results: " \n " })).toBe("meds-dev-submit -- results/");
   });
   it("adds the options, quoting what the shell would split; submits only when the dry run is off", () => {
     expect(
       submitCommand({ results: "out/*.json", modelDir: "my model", reason: "hardware", notes: "H100, it's fp16", dryRun: false }),
-    ).toBe(`meds-dev-submit out/*.json --model-dir 'my model' --reason hardware --notes 'H100, it'\\''s fp16' --yes`);
-    expect(submitCommand({ results: "r/", dryRun: true })).toBe("meds-dev-submit r/");
+    ).toBe(`meds-dev-submit --model-dir='my model' --reason=hardware --notes='H100, it'\\''s fp16' --yes -- out/*.json`);
+  });
+  it("keeps option-like filenames positional and treats spaces within a line literally", () => {
+    const results = "one run/a.json\r\n\n--yes\n--force\nr/ --yes";
+    expect(submitCommand({ results, dryRun: true })).toBe("meds-dev-submit -- 'one run/a.json' --yes --force 'r/ --yes'");
+  });
+  it("quotes shell syntax next to a wildcard without disabling the wildcard", () => {
+    expect(submitCommand({ results: "run $(printf x); #1/*.json" })).toBe(
+      "meds-dev-submit -- 'run $(printf x); #1/'*.json",
+    );
+  });
+  it("keeps option values literal even when they look like flags or globs", () => {
+    expect(submitCommand({ results: "r/", modelDir: "--yes", notes: "*", reason: "new --yes" })).toBe(
+      "meds-dev-submit --model-dir=--yes --reason='new --yes' --notes='*' -- r/",
+    );
+  });
+  it.skipIf(process.platform === "win32")("expands only result wildcards and passes matches after --", () => {
+    const cwd = mkdtempSync(resolve(tmpdir(), "submit-"));
+    try {
+      for (const name of ["--yes", "run 1.json", "run 2.json"]) writeFileSync(resolve(cwd, name), "");
+      const literal = "it's $HOME; $(printf surprise) & `printf surprise` #.json";
+      const cmd = submitCommand({ results: ["--y*", "run ?.json", literal].join("\n") });
+      const mock = 'meds-dev-submit() { printf "%s\\0" "$@"; }';
+      const output = execFileSync("bash", ["-c", `${mock}\n${cmd}`], { cwd, encoding: "utf8", env: { LC_ALL: "C" } });
+      expect(output.split("\0")).toEqual(["--", "--yes", "run 1.json", "run 2.json", literal, ""]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
   });
   it("leaves safe words bare", () => {
     expect(shellQuote("src/MEDS_DEV/models/x")).toBe("src/MEDS_DEV/models/x");

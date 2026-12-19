@@ -205,6 +205,7 @@ export const SUBMIT_REASONS: [string, string][] = [
 ];
 
 export interface SubmitOptions {
+  /** One file, folder or glob per line. Spaces are part of the path. */
   results: string;
   modelDir?: string;
   reason?: string;
@@ -215,18 +216,26 @@ export interface SubmitOptions {
 
 /** POSIX shell quoting: bare when safe, else single quotes. */
 export function shellQuote(s: string): string {
-  if (/^[\w@%+=:,./*-]+$/.test(s)) return s;
+  if (/^[\w@%+=:,./-]+$/.test(s)) return s;
   return `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-/** The `meds-dev-submit` command for these options (the results argument is left unquoted, to allow a glob). */
+/** Quote the literal parts of a path, leaving only * and ? for shell expansion. */
+function resultPattern(path: string): string {
+  return path.replace(/[^*?]+/g, shellQuote);
+}
+
+/** Build a dry run unless the submitter explicitly opts in. */
 export function submitCommand(o: SubmitOptions): string {
-  const parts = ["meds-dev-submit", o.results.trim() || "results/"];
-  if (o.modelDir?.trim()) parts.push("--model-dir", shellQuote(o.modelDir.trim()));
-  if (o.reason) parts.push("--reason", o.reason);
-  if (o.notes?.trim()) parts.push("--notes", shellQuote(o.notes.trim()));
+  const parts = ["meds-dev-submit"];
+  if (o.modelDir?.trim()) parts.push(`--model-dir=${shellQuote(o.modelDir.trim())}`);
+  if (o.reason) parts.push(`--reason=${shellQuote(o.reason)}`);
+  if (o.notes?.trim()) parts.push(`--notes=${shellQuote(o.notes.trim())}`);
   if (o.dryRun === false) parts.push("--yes");
-  return parts.join(" ");
+
+  // Even a glob match named --yes must be a positional argument to argparse.
+  const results = (o.results.trim() || "results/").split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean);
+  return parts.concat("--", results.map(resultPattern)).join(" ");
 }
 
 // ------------------------------------------------------------------ The task x dataset selection

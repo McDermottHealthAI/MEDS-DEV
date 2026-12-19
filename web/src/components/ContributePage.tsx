@@ -828,8 +828,9 @@ function SubmitPanel() {
         <>
           <div className="contribute__fields">
             <label className="field">
-              <span className="field__label">Result files or folder</span>
-              <input value={results} placeholder="meds-dev-work/results/" onChange={(e) => setResults(e.target.value)} />
+              <span className="field__label">Result files or folders (one per line)</span>
+              <textarea rows={2} value={results} placeholder="results/" onChange={(e) => setResults(e.target.value)} />
+              <span className="muted small">Use * or ? for wildcards. Enter paths without quotes.</span>
             </label>
             <label className="field" title="Only if the model is not in MEDS-DEV yet: its folder, with model.yaml and README.md">
               <span className="field__label">Model folder (new model only)</span>
