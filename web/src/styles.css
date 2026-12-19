@@ -1221,3 +1221,10 @@ summary code { overflow-wrap: anywhere; }
 .contribute__usual { margin-right: 0.5rem; font-size: 0.7rem; vertical-align: middle; }
 .lb-export { float: right; display: flex; gap: 0.5rem; margin: 0 0 0.5rem 1rem; }
 @media (max-width: 700px) { .lb-export { float: none; margin: 0 0 0.75rem; } }
+
+/* Navbar submenus (Infima dropdowns): open on hover, and on keyboard focus too. */
+.navbar .dropdown:focus-within > .dropdown__menu { visibility: visible; opacity: 1; transform: translateY(0); }
+.navbar .dropdown__menu { min-width: 12rem; }
+.navbar .dropdown__link { display: flex; align-items: center; gap: 0.3rem; }
+.navbar .dropdown__link--active { font-weight: 600; }
+.mobile-menu .menu__list .menu__list { margin-left: 0.75rem; padding-left: 0.5rem; border-left: 1px solid var(--border); }

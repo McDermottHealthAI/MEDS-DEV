@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
 import type { SourceStatus } from "../data/types";
 import { navigateTo, viewHref } from "../queryState";
@@ -9,7 +9,17 @@ export const MEDS_SITE = "https://medical-event-data-standard.github.io";
 export const DOCS = `${MEDS_SITE}/docs/MEDS-DEV`;
 
 /** `explore` is a prototype reached only by its address (`?view=explore`): no navbar tab. */
-export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers" | "docs" | "api" | "contribute" | "explore";
+export type Page =
+  | "home"
+  | "leaderboard"
+  | "datasets"
+  | "tasks"
+  | "models"
+  | "papers"
+  | "docs"
+  | "api"
+  | "contribute"
+  | "explore";
 export const PAGES: [Page, string][] = [
   ["home", "Overview"],
   ["leaderboard", "Leaderboard"],
@@ -22,11 +32,71 @@ export const PAGES: [Page, string][] = [
   ["contribute", "Contribute"],
 ];
 
-function External({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+/** The website's own repository (its old name, MEDS-DEV-Website, redirects here). */
+export const WEBSITE_REPO_URL = "https://github.com/McDermottHealthAI/MEDS-DEV";
+
+/** A navbar entry: one of this site's pages, or an external link. */
+type NavLink =
+  | { label: string; page: Page; href?: never }
+  | { label: string; href: string; page?: never };
+/** A top-level navbar entry; with `items`, its label opens `page` and hovering it shows the submenu. */
+type NavGroup = { label: string; page: Page; items?: NavLink[] };
+
+/** The navbar: few top-level entries, so it fits before collapsing into the menu button. */
+export function navGroups(repo: string): NavGroup[] {
+  return [
+    { label: "Overview", page: "home" },
+    {
+      label: "Leaderboard",
+      page: "leaderboard",
+      items: [
+        { label: "Leaderboard", page: "leaderboard" },
+        { label: "Datasets", page: "datasets" },
+        { label: "Tasks", page: "tasks" },
+        { label: "Models", page: "models" },
+      ],
+    },
+    { label: "Benchmarks & papers", page: "papers" },
+    {
+      label: "Contribute",
+      page: "contribute",
+      items: [
+        { label: "How to contribute", page: "contribute" },
+        { label: "Docs", page: "docs" },
+        { label: "API", page: "api" },
+        { label: "MEDS-DEV GitHub", href: `https://github.com/${repo}` },
+        { label: "Website GitHub", href: WEBSITE_REPO_URL },
+      ],
+    },
+  ];
+}
+
+/** Whether `page` is the group's page or one of its items' (the group is then shown as active). */
+export function groupHas(group: NavGroup, page: Page): boolean {
+  return (
+    group.page === page || (group.items ?? []).some((i) => i.page === page)
+  );
+}
+
+function External({
+  href,
+  children,
+  className,
+}: {
+  href: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <a href={href} target="_blank" rel="noreferrer" className={className}>
       {children}
-      <svg width="13.5" height="13.5" aria-hidden viewBox="0 0 24 24" className="external-icon">
+      <svg
+        width="13.5"
+        height="13.5"
+        aria-hidden
+        viewBox="0 0 24 24"
+        className="external-icon"
+      >
         <path
           fill="currentColor"
           d="M21 13v10h-21v-19h12v2h-10v15h17v-8h2zm3-12h-10.988l4.035 4-6.977 7.07 2.828 2.828 6.977-7.07 4.125 4.172v-11z"
@@ -37,8 +107,15 @@ function External({ href, children, className }: { href: string; children: React
 }
 
 /** One dot for all data sources: green when everything loaded, amber with warnings, red on errors. */
-function DataStatus({ statuses, onClick }: { statuses: SourceStatus[]; onClick: () => void }) {
-  if (!statuses.length) return <span className="data-status muted">Loading data…</span>;
+function DataStatus({
+  statuses,
+  onClick,
+}: {
+  statuses: SourceStatus[];
+  onClick: () => void;
+}) {
+  if (!statuses.length)
+    return <span className="data-status muted">Loading data…</span>;
   const errors = statuses.filter((s) => s.state === "error");
   const warnings = statuses.filter((s) => s.warnings?.length);
   const level = errors.length ? "error" : warnings.length ? "warn" : "ok";
@@ -48,10 +125,17 @@ function DataStatus({ statuses, onClick }: { statuses: SourceStatus[]; onClick: 
       ? "Loaded with warnings"
       : "Live data";
   const title = statuses
-    .map((s) => `${s.label}: ${s.state}${s.count !== undefined ? ` (${s.count})` : ""}${s.error ? ` - ${s.error}` : ""}`)
+    .map(
+      (s) =>
+        `${s.label}: ${s.state}${s.count !== undefined ? ` (${s.count})` : ""}${s.error ? ` - ${s.error}` : ""}`,
+    )
     .join("\n");
   return (
-    <button className={`data-status data-status--${level}`} onClick={onClick} title={`${title}\n\nClick for details (or press d)`}>
+    <button
+      className={`data-status data-status--${level}`}
+      onClick={onClick}
+      title={`${title}\n\nClick for details (or press d)`}
+    >
       <span className="data-status__dot" aria-hidden /> {label}
     </button>
   );
@@ -75,7 +159,8 @@ export function Navbar({
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (!menuOpen) return;
-    const close = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    const close = (e: KeyboardEvent) =>
+      e.key === "Escape" && setMenuOpen(false);
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [menuOpen]);
@@ -83,6 +168,13 @@ export function Navbar({
     setMenuOpen(false);
     onNavigate(p);
   };
+  // A submenu opens on hover or keyboard focus; leaving focus on its link after a click would keep it open.
+  const follow = (p: Page) => {
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur();
+    onNavigate(p);
+  };
+  const groups = navGroups(repo);
   return (
     <nav className="navbar navbar--fixed-top shadow--lw" aria-label="Main">
       <div className="navbar__inner">
@@ -97,9 +189,20 @@ export function Navbar({
           >
             <svg width="26" height="26" viewBox="0 0 30 30" aria-hidden>
               {menuOpen ? (
-                <path stroke="currentColor" strokeLinecap="round" strokeWidth="2" d="M8 8l14 14M22 8L8 22" />
+                <path
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeWidth="2"
+                  d="M8 8l14 14M22 8L8 22"
+                />
               ) : (
-                <path stroke="currentColor" strokeLinecap="round" strokeMiterlimit="10" strokeWidth="2" d="M4 7h22M4 15h22M4 23h22" />
+                <path
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeMiterlimit="10"
+                  strokeWidth="2"
+                  d="M4 7h22M4 15h22M4 23h22"
+                />
               )}
             </svg>
           </button>
@@ -112,56 +215,124 @@ export function Navbar({
             }}
           >
             <div className="navbar__logo">
-              <img src={`${import.meta.env.BASE_URL}img/logo.svg`} alt="MEDS logo" />
+              <img
+                src={`${import.meta.env.BASE_URL}img/logo.svg`}
+                alt="MEDS logo"
+              />
             </div>
             <b className="navbar__title">MEDS-DEV</b>
           </a>
-          {PAGES.map(([p, label]) => (
-            <a
-              key={p}
-              href={href(p)}
-              className={`navbar__item navbar__link${p === page ? " navbar__link--active" : ""}`}
-              aria-current={p === page ? "page" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate(p);
-              }}
-            >
-              {label}
-            </a>
-          ))}
+          {groups.map((g) => {
+            const active = groupHas(g, page);
+            const top = (
+              <a
+                href={href(g.page)}
+                className={`navbar__link${g.items ? "" : " navbar__item"}${active ? " navbar__link--active" : ""}`}
+                aria-current={g.page === page ? "page" : undefined}
+                aria-haspopup={g.items ? "true" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  follow(g.page);
+                }}
+              >
+                {g.label}
+              </a>
+            );
+            if (!g.items) return <Fragment key={g.label}>{top}</Fragment>;
+            return (
+              <div
+                key={g.label}
+                className="navbar__item dropdown dropdown--hoverable"
+              >
+                {top}
+                <ul className="dropdown__menu">
+                  {g.items.map((i) => (
+                    <li key={i.label}>
+                      {i.page ? (
+                        <a
+                          href={href(i.page)}
+                          className={`dropdown__link${i.page === page ? " dropdown__link--active" : ""}`}
+                          aria-current={i.page === page ? "page" : undefined}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            follow(i.page);
+                          }}
+                        >
+                          {i.label}
+                        </a>
+                      ) : (
+                        <External href={i.href} className="dropdown__link">
+                          {i.label}
+                        </External>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
         <div className="navbar__items navbar__items--right">
           <DataStatus statuses={statuses} onClick={onOpenDebug} />
-          <AskMedsLink href={ASK_MEDS.home} className="navbar__item navbar__link">
+          <AskMedsLink
+            href={ASK_MEDS.home}
+            className="navbar__item navbar__link"
+          >
             Ask-MEDS
           </AskMedsLink>
-          <External href={`https://github.com/${repo}`} className="navbar__item navbar__link">
-            MEDS-DEV GitHub
-          </External>
-          <External href="https://github.com/McDermottHealthAI/MEDS-DEV-Website" className="navbar__item navbar__link">
-            Website GitHub
-          </External>
         </div>
       </div>
       {menuOpen && (
         <>
-          <div className="mobile-menu__backdrop" onClick={() => setMenuOpen(false)} aria-hidden />
+          <div
+            className="mobile-menu__backdrop"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden
+          />
           <div id="mobile-menu" className="mobile-menu">
             <ul className="menu__list">
-              {PAGES.map(([p, label]) => (
-                <li key={p} className="menu__list-item">
+              {groups.map((g) => (
+                <li key={g.label} className="menu__list-item">
                   <a
-                    href={href(p)}
-                    className={`menu__link${p === page ? " menu__link--active" : ""}`}
-                    aria-current={p === page ? "page" : undefined}
+                    href={href(g.page)}
+                    className={`menu__link${g.page === page ? " menu__link--active" : ""}`}
+                    aria-current={g.page === page ? "page" : undefined}
                     onClick={(e) => {
                       e.preventDefault();
-                      go(p);
+                      go(g.page);
                     }}
                   >
-                    {label}
+                    {g.label}
                   </a>
+                  {g.items && (
+                    <ul className="menu__list">
+                      {g.items
+                        .filter((i) => i.page !== g.page)
+                        .map((i) => (
+                          <li key={i.label} className="menu__list-item">
+                            {i.page ? (
+                              <a
+                                href={href(i.page)}
+                                className={`menu__link${i.page === page ? " menu__link--active" : ""}`}
+                                aria-current={
+                                  i.page === page ? "page" : undefined
+                                }
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  go(i.page);
+                                }}
+                              >
+                                {i.label}
+                              </a>
+                            ) : (
+                              <External href={i.href} className="menu__link">
+                                {i.label}
+                              </External>
+                            )}
+                          </li>
+                        ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>
@@ -171,16 +342,6 @@ export function Navbar({
                   Ask-MEDS
                 </AskMedsLink>
               </li>
-              <li className="menu__list-item">
-                <External href={`https://github.com/${repo}`} className="menu__link">
-                  MEDS-DEV GitHub
-                </External>
-              </li>
-              <li className="menu__list-item">
-                <External href="https://github.com/McDermottHealthAI/MEDS-DEV-Website" className="menu__link">
-                  Website GitHub
-                </External>
-              </li>
             </ul>
           </div>
         </>
@@ -189,16 +350,30 @@ export function Navbar({
   );
 }
 
-export function Footer({ repo, webRef, loadedAt, onOpenDebug }: { repo: string; webRef: string; loadedAt?: string; onOpenDebug: () => void }) {
+export function Footer({
+  repo,
+  webRef,
+  loadedAt,
+  onOpenDebug,
+}: {
+  repo: string;
+  webRef: string;
+  loadedAt?: string;
+  onOpenDebug: () => void;
+}) {
   // Links starting with "?" are this site's own views; the rest open in a new tab.
-  const issue = (template: string) => `https://github.com/${repo}/issues/new?template=${template}`;
+  const issue = (template: string) =>
+    `https://github.com/${repo}/issues/new?template=${template}`;
   const cols: [string, [string, string][]][] = [
     [
       "MEDS-DEV",
       [
         ["Docs", "?view=docs"],
         ["Contributing", `?view=docs&page=CONTRIBUTORS.md`],
-        ["Templates", `?view=docs&page=${encodeURIComponent("templates/README.md")}`],
+        [
+          "Templates",
+          `?view=docs&page=${encodeURIComponent("templates/README.md")}`,
+        ],
         ["API reference", "?view=api"],
       ],
     ],
@@ -258,14 +433,17 @@ export function Footer({ repo, webRef, loadedAt, onOpenDebug }: { repo: string; 
                       )}
                     </li>
                   ))}
-                {links.every(([, url]) => !url) && <li className="footer__item footer__soon">Coming soon</li>}
+                {links.every(([, url]) => !url) && (
+                  <li className="footer__item footer__soon">Coming soon</li>
+                )}
               </ul>
             </div>
           ))}
         </div>
         <div className="footer__bottom text--center">
           <div className="footer__copyright">
-            Results from <code>{repo}</code> ({webRef}), loaded {loadedAt ? new Date(loadedAt).toLocaleString() : "…"}, build{" "}
+            Results from <code>{repo}</code> ({webRef}), loaded{" "}
+            {loadedAt ? new Date(loadedAt).toLocaleString() : "…"}, build{" "}
             <code>{__BUILD_INFO__.sha.slice(0, 7)}</code>.{" "}
             <button className="link-button" onClick={onOpenDebug}>
               Debug panel
