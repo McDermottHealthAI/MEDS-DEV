@@ -281,7 +281,8 @@ steps:
       | `{labels_dir}`, `{task_criteria_path}` | the task's labels and its ACES config (task steps only) |
       | `{split}` | the split to predict (predict step only) |
 
-      A supervised example (simplified from `meds_tab/lr`):
+      One example per profile, simplified from models already in MEDS-DEV (`my-model` stands for your package's
+      command). Every `model.yaml` starts with the same `metadata`:
 
       ```yaml
       metadata:
@@ -292,17 +293,137 @@ steps:
         contacts:
           - name: "Your Name"
             github_username: "you"
-      profile: supervised
-      steps:
-        preprocess_data: my-model describe input={dataset_dir}/data output={step_dir}
-        train_supervised: >-
-          my-model train input={dataset_dir}/data labels={labels_dir}
-          vocab={preprocess_data_dir}/codes.parquet output={step_dir}
-        predict_supervised: >-
-          my-model predict model={train_supervised_dir} split={split}
-          output={step_dir}/predictions.parquet
       ```
 
+      <details open>
+      <summary><code>supervised</code>: trained on each task's labels from scratch</summary>
+
+      No pretraining: one model per task, trained on the train labels (the tuning labels for early stopping).
+
+      ```yaml
+      profile: supervised
+      steps:
+        preprocess_data: >-
+          my-model preprocess_data input={dataset_dir} predicates={predicates_path} output={step_dir}
+        train_supervised: >-
+          my-model train_supervised data={preprocess_data_dir} labels={labels_dir} output={step_dir}
+        predict_supervised: >-
+          my-model predict_supervised data={preprocess_data_dir} model={train_supervised_dir}
+          labels={labels_dir} split={split} output={step_dir}/predictions
+      ```
+
+      Models in MEDS-DEV with this profile: [`meds_tab/lr`](src/MEDS_DEV/models/meds_tab/lr/model.yaml), [`eic_ar/sup`](src/MEDS_DEV/models/eic_ar/sup/model.yaml), [`retain`](src/MEDS_DEV/models/retain/model.yaml).
+
+      </details>
+      <details>
+      <summary><code>finetune</code>: pretrained once, then every weight tuned per task</summary>
+
+      `pretrain` sees no labels and runs once per dataset; `{demo}` here picks a small preset for the demo run.
+
+      ```yaml
+      profile: finetune
+      steps:
+        preprocess_data: >-
+          my-model preprocess_data input={dataset_dir} predicates={predicates_path} output={step_dir}
+        pretrain: >-
+          my-model pretrain data={preprocess_data_dir} demo={demo} output={step_dir}
+        train_finetune: >-
+          my-model train_finetune data={preprocess_data_dir} encoder={pretrain_dir}
+          labels={labels_dir} output={step_dir}
+        predict_finetune: >-
+          my-model predict_finetune data={preprocess_data_dir} model={train_finetune_dir}
+          labels={labels_dir} split={split} output={step_dir}/predictions
+      ```
+
+      Models in MEDS-DEV with this profile: [`eic_ar/ft`](src/MEDS_DEV/models/eic_ar/ft/model.yaml), [`motor/ft`](src/MEDS_DEV/models/motor/ft/model.yaml), [`cehrbert`](src/MEDS_DEV/models/cehrbert/model.yaml).
+
+      </details>
+      <details>
+      <summary><code>probe</code>: a frozen pretrained encoder, plus a small model per task on its embeddings</summary>
+
+      `infer_embeddings` runs per task (it embeds that task's prediction times, in every split, since the probe trains on some and predicts others); the encoder stays frozen.
+
+      ```yaml
+      profile: probe
+      steps:
+        preprocess_data: >-
+          my-model preprocess_data input={dataset_dir} predicates={predicates_path} output={step_dir}
+        pretrain: >-
+          my-model pretrain data={preprocess_data_dir} output={step_dir}
+        infer_embeddings: >-
+          my-model infer_embeddings data={preprocess_data_dir} encoder={pretrain_dir}
+          index={labels_dir} splits=[train,tuning,held_out] output={step_dir}
+        train_probe: >-
+          my-model train_probe embeddings={infer_embeddings_dir} labels={labels_dir} output={step_dir}
+        predict_probe: >-
+          my-model predict_probe embeddings={infer_embeddings_dir} probe={train_probe_dir}
+          labels={labels_dir} split={split} output={step_dir}/predictions
+      ```
+
+      Models in MEDS-DEV with this profile: [`motor/lp`](src/MEDS_DEV/models/motor/lp/model.yaml), [`eic_ar/lp`](src/MEDS_DEV/models/eic_ar/lp/model.yaml).
+
+      </details>
+      <details>
+      <summary><code>zero_shot_direct</code>: no training on labels: the model reads the task definition and scores it</summary>
+
+      The predict step gets the task's ACES config and the dataset's predicates. It must not use the labels to score: they are only attached to the predictions afterwards, for evaluation.
+
+      ```yaml
+      profile: zero_shot_direct
+      steps:
+        preprocess_data: >-
+          my-model preprocess_data input={dataset_dir} predicates={predicates_path} output={step_dir}
+        pretrain: >-
+          my-model pretrain data={preprocess_data_dir} output={step_dir}
+        predict_zero_shot_direct: >-
+          my-model predict_zero_shot_direct data={preprocess_data_dir} model={pretrain_dir}
+          index={labels_dir} task={task_criteria_path} predicates={predicates_path}
+          split={split} output={step_dir}/predictions
+      ```
+
+      Models in MEDS-DEV with this profile: [`everyquery`](src/MEDS_DEV/models/everyquery/model.yaml), [`motor_plus`](src/MEDS_DEV/models/motor_plus/model.yaml).
+
+      </details>
+      <details>
+      <summary><code>zero_shot_materialized</code>: no training on labels: the model generates future timelines, then the task is checked on them</summary>
+
+      `infer_trajectories` cannot use `{split}` (only the predict step gets it), so it generates futures for `held_out`, the split MEDS-DEV predicts by default. The predict step runs the task's ACES config over history plus each future and averages.
+
+      ```yaml
+      profile: zero_shot_materialized
+      steps:
+        preprocess_data: >-
+          my-model preprocess_data input={dataset_dir} predicates={predicates_path} output={step_dir}
+        pretrain: >-
+          my-model pretrain data={preprocess_data_dir} output={step_dir}
+        infer_trajectories: >-
+          my-model infer_trajectories data={preprocess_data_dir} model={pretrain_dir}
+          index={labels_dir} splits=[held_out] output={step_dir}
+        predict_zero_shot_materialized: >-
+          my-model predict_zero_shot_materialized data={preprocess_data_dir} meds={dataset_dir}
+          trajectories={infer_trajectories_dir} index={labels_dir} task={task_criteria_path}
+          predicates={predicates_path} split={split} output={step_dir}/predictions
+      ```
+
+      Models in MEDS-DEV with this profile: [`curiosity/small`](src/MEDS_DEV/models/curiosity/small/model.yaml), [`eic_ar/zs`](src/MEDS_DEV/models/eic_ar/zs/model.yaml).
+
+      </details>
+      <details>
+      <summary><code>predict_only</code>: nothing to train: a rule, a baseline or an already-trained model</summary>
+
+      One task step that writes predictions; `preprocess_data` is optional and left out here.
+
+      ```yaml
+      profile: predict_only
+      steps:
+        predict_only: >-
+          my-model predict_only meds={dataset_dir} labels={labels_dir} split={split}
+          predicates={predicates_path} output={step_dir}/predictions
+      ```
+
+      Models in MEDS-DEV with this profile: [`random_predictor`](src/MEDS_DEV/models/random_predictor/model.yaml).
+
+      </details>
       The predict step writes parquet predictions in the format `meds-evaluation` reads, and nothing else as
       parquet under its `{step_dir}`. Check the model on a demo dataset, then open the pull request:
 
@@ -313,12 +434,8 @@ steps:
     links:
       - label: Adding a model (README)
         href: repo:README.md#adding-a-model
-      - label: "Example: random_predictor (predict_only)"
-        href: repo:src/MEDS_DEV/models/random_predictor/model.yaml
-      - label: "Example: meds_tab/lr (supervised)"
-        href: repo:src/MEDS_DEV/models/meds_tab/lr/model.yaml
-      - label: "Example: motor (finetune)"
-        href: repo:src/MEDS_DEV/models/motor
+      - label: All models in MEDS-DEV
+        href: repo:src/MEDS_DEV/models
       - label: README templates
         href: repo:templates
     choices:
