@@ -9,6 +9,7 @@ import { DropZone, readDropped, type DroppedFile } from "./components/DropZone";
 import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { HomePage } from "./components/HomePage";
+import { AboutPage } from "./components/AboutPage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
 import { ModelPage } from "./components/ModelPage";
 import { ModelLabelContext, ModelLinkContext } from "./components/ModelPill";
@@ -734,6 +735,13 @@ export function App() {
           <main className="container margin-vert--lg">
             <h1>Contribute to MEDS-DEV</h1>
             <ContributePage registry={data.registry} rows={data.rows} repo={cfg.repo} />
+          </main>
+        )}
+
+        {page === "about" && (
+          <main className="container margin-vert--lg">
+            <h1 className="about__title">About MEDS-DEV</h1>
+            <AboutPage />
           </main>
         )}
 

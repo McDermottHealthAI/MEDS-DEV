@@ -47,6 +47,18 @@ describe("the bundled guide", () => {
     expect(guide.steps.get("model-data")!.choices.find((c) => c.primary)?.to).toBe("model-compute");
   });
 
+  it("shows an icon and what the contributor gets on every starting path", () => {
+    for (const c of guide.steps.get("start")!.choices) {
+      expect(c.icon, c.label).toBeDefined();
+      expect(c.youGet, c.label).toBeTruthy();
+    }
+  });
+
+  it("rejects an unknown icon", () => {
+    const g = parseGuide("steps:\n  - id: start\n    title: S\n    choices:\n      - label: A\n        to: start\n        icon: rocket\n");
+    expect(g.problems).toEqual(['step start: choice "A" has unknown icon rocket']);
+  });
+
   it("offers every path from the plan at the start", () => {
     const labels = guide.steps.get("start")!.choices.map((c) => c.to);
     expect(labels).toEqual(["model", "task", "dataset", "results", "explore", "compute-access", "other"]);

@@ -15,7 +15,17 @@ export interface Choice {
   to: string;
   /** The usual next step: shown first and highlighted. */
   primary?: boolean;
+  /** One of `CHOICE_ICONS`, shown on the choice's card. */
+  icon?: ChoiceIcon;
+  /** What the contributor gets out of this path. */
+  youGet?: string;
+  /** What everyone else gets out of it. */
+  communityGets?: string;
 }
+
+/** The icons a choice can name (the page maps each to a lucide-react icon). */
+export const CHOICE_ICONS = ["model", "tasks", "dataset", "results", "explore", "compute", "other"] as const;
+export type ChoiceIcon = (typeof CHOICE_ICONS)[number];
 
 export interface StepLink {
   label: string;
@@ -82,7 +92,21 @@ export function parseGuide(text: string): Guide {
     const choices = list(s.choices).flatMap((ch, j) => {
       const label = str(rec(ch).label);
       const to = str(rec(ch).to);
-      if (label && to) return [{ label, to, help: str(rec(ch).help), primary: rec(ch).primary === true }];
+      const icon = str(rec(ch).icon);
+      if (icon !== undefined && !(CHOICE_ICONS as readonly string[]).includes(icon))
+        problems.push(`step ${id}: choice "${label}" has unknown icon ${icon}`);
+      if (label && to)
+        return [
+          {
+            label,
+            to,
+            help: str(rec(ch).help),
+            primary: rec(ch).primary === true,
+            icon: icon as ChoiceIcon | undefined,
+            youGet: str(rec(ch).you_get),
+            communityGets: str(rec(ch).community_gets),
+          },
+        ];
       problems.push(`step ${id}: choice #${j + 1} needs a label and a to`);
       return [];
     });

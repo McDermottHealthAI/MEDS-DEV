@@ -18,6 +18,7 @@
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "dompurify": "^3.5.1",
     "infima": "^0.2.0-alpha.45",
+    "lucide-react": "^1.94.0",
     "marked": "^18.4.0",
     "marked-alert": "^2.1.2",
     "react": "^19.3.1",

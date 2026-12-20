@@ -19,6 +19,7 @@ export type Page =
   | "docs"
   | "api"
   | "contribute"
+  | "about"
   | "explore";
 export const PAGES: [Page, string][] = [
   ["home", "Overview"],
@@ -30,6 +31,7 @@ export const PAGES: [Page, string][] = [
   ["docs", "Docs"],
   ["api", "API"],
   ["contribute", "Contribute"],
+  ["about", "About"],
 ];
 
 /** The website's own repository (its old name, MEDS-DEV-Website, redirects here). */
@@ -68,6 +70,7 @@ export function navGroups(repo: string): NavGroup[] {
         { label: "Website GitHub", href: WEBSITE_REPO_URL },
       ],
     },
+    { label: "About", page: "about" },
   ];
 }
 
