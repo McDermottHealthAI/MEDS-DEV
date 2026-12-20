@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChartColumn, Database, ListChecks, MessageCircle, RefreshCw, Search, Server, type LucideIcon } from "lucide-react";
 import guideYaml from "../content/contribute.yaml?raw";
 import { ASK_MEDS, CONTACT } from "../content/links";
 import {
@@ -20,6 +21,7 @@ import {
   type LinkTargets,
   type Selection,
   type Step,
+  type ChoiceIcon,
   type RunEstimate,
   type Widget,
 } from "../data/contribute";
@@ -162,7 +164,7 @@ export function ContributePage({ registry, rows, repo }: { registry: Registry; r
           </nav>
         )}
 
-        <article className="card contribute__card" key={step.id}>
+        <article className={`card contribute__card${step.id === "start" ? " contribute__card--start" : ""}`} key={step.id}>
           <div className="contribute__head">
             {parent ? (
               <GuideLink href={stepHref(parent.id, ids.slice(0, -2))} className="button button--outline button--primary contribute__back">
@@ -204,7 +206,7 @@ export function ContributePage({ registry, rows, repo }: { registry: Registry; r
           {step.choices.length > 0 ? (
             <section className="contribute__next" aria-label="Next step">
               <h3>{step.choices.length === 1 ? "Next step" : "Next step: choose the answer that fits"}</h3>
-              <ul className="contribute__choices">
+              <ul className={`contribute__choices${step.choices.some((c) => c.icon) ? " contribute__choices--cards" : ""}`}>
                 {[...step.choices.filter((c) => c.primary), ...step.choices.filter((c) => !c.primary)].map((c) => (
                   <li key={c.to + c.label} className={c.primary ? "contribute__primary" : undefined}>
                     <a
@@ -215,11 +217,27 @@ export function ContributePage({ registry, rows, repo }: { registry: Registry; r
                         navigateTo(stepHref(c.to, ids));
                       }}
                     >
+                      {c.icon && <ChoiceIconView icon={c.icon} />}
                       <span className="contribute__choice-label">
                         {c.primary && <span className="badge badge--primary contribute__usual">Usual next step</span>}
-                        {c.label} →
+                        {c.label}
+                        {"\u00a0→"}
                       </span>
                       {c.help && <span className="contribute__choice-help">{c.help}</span>}
+                      {(c.youGet || c.communityGets) && (
+                        <span className="contribute__gains">
+                          {c.youGet && (
+                            <span>
+                              <strong>You get:</strong> {c.youGet}
+                            </span>
+                          )}
+                          {c.communityGets && (
+                            <span>
+                              <strong>Everyone gets:</strong> {c.communityGets}
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </a>
                   </li>
                 ))}
@@ -238,6 +256,25 @@ export function ContributePage({ registry, rows, repo }: { registry: Registry; r
         )}
       </div>
     </GuideContext.Provider>
+  );
+}
+
+const ICONS: Record<ChoiceIcon, LucideIcon> = {
+  model: ChartColumn,
+  tasks: ListChecks,
+  dataset: Database,
+  results: RefreshCw,
+  explore: Search,
+  compute: Server,
+  other: MessageCircle,
+};
+
+function ChoiceIconView({ icon }: { icon: ChoiceIcon }) {
+  const Icon = ICONS[icon];
+  return (
+    <span className="contribute__icon" aria-hidden>
+      <Icon size={26} strokeWidth={1.75} />
+    </span>
   );
 }
 
@@ -269,7 +306,7 @@ function StepWidget({ widget }: { widget: Widget }) {
   }
 }
 
-function CodeBlock({ text, label }: { text: string; label?: string }) {
+export function CodeBlock({ text, label }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="contribute__cmd">

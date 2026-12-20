@@ -30,6 +30,10 @@
 #       - label: Short answer
 #         help: One line under it
 #         to: step-id
+#         primary: true          optional: the usual next step, shown first and highlighted
+#         icon: model            optional: model | tasks | dataset | results | explore | compute | other
+#         you_get: ...           optional: what the contributor gets out of this path
+#         community_gets: ...    optional: what everyone else gets
 #
 # A step can be reached from several others; its breadcrumb follows the shortest path from `start`.
 
@@ -38,29 +42,53 @@ steps:
     title: How would you like to contribute to MEDS-DEV?
     body: |
       MEDS-DEV is a shared benchmark: every model runs on the same datasets, the same task definitions and the
-      same splits, and every result can be rerun by anyone. Answer one question per card: each answer leads to the
-      next step, and every step has its own link you can share.
+      same splits, and every result can be rerun by anyone. Health data is spread across institutions that cannot
+      share it, so no single group can benchmark everything: each contribution fills a gap for everyone, and the
+      contributor is credited for it.
+
+      Pick what you want to do. Each answer leads to the next step, and every step has its own link you can share.
     choices:
       - label: Benchmark my model
         help: Run your model on MEDS-DEV's datasets and tasks and put it on the leaderboard
+        icon: model
+        you_get: >-
+          Your model evaluated on datasets and tasks you cannot access, on a public leaderboard, with a
+          reproducible recipe others can cite and reuse
+        community_gets: A new model anyone can run on their own data
         to: model
       - label: Add clinical tasks for my use case
         help: Define new prediction tasks and see which models do best on them
+        icon: tasks
+        you_get: Every model in MEDS-DEV compared on your clinical question, and community review of its definition
+        community_gets: A wider, reviewed set of tasks
         to: task
       - label: Add a dataset
         help: Bring a new MEDS dataset, its statistics and the tasks it supports
+        icon: dataset
+        you_get: Your dataset's statistics and visibility, and models evaluated on it without sharing the data
+        community_gets: More coverage, so results generalize further
         to: dataset
       - label: Submit or reproduce results
         help: Rerun existing models, check a published number, or run on other hardware
+        icon: results
+        you_get: A public, verifiable record of your run, credited to you
+        community_gets: Trust in the published numbers
         to: results
       - label: Explore the results
         help: The leaderboard, or every result as a CSV for your own analysis
+        icon: explore
+        you_get: Every result, with its recipe, to compare models or ground your own study
         to: explore
       - label: Contribute compute or data access
         help: You can run models on data or hardware others cannot reach
+        icon: compute
+        you_get: Early results on the data you hold, and your group credited
+        community_gets: The gaps in the results grid filled
         to: compute-access
       - label: Something else
         help: Metrics, problem reports, new modalities, papers, tooling
+        icon: other
+        you_get: A direct line to the team, to shape where MEDS-DEV goes
         to: other
 
   # ---------------------------------------------------------------- Benchmark my model
@@ -349,9 +377,9 @@ steps:
   - id: model-compute
     title: How much compute will it take?
     body: |
-      Choose your model, or the closest one in MEDS-DEV if yours has no results yet. The estimate adds, for each
-      selected dataset, its shared steps (e.g. pretraining) once and its median run per task for each selected
-      task, from the job accounting that accepted results carry.
+      Choose your model, or the closest one in MEDS-DEV if yours has no results yet. For each selected dataset, the
+      estimate adds its shared steps (e.g. pretraining) once, plus each selected task's own recorded run (or the
+      mean run, for a task without one), from the job accounting that accepted results carry.
     widget: compute
     links:
       - label: Cost vs performance (leaderboard)

@@ -4,12 +4,13 @@ import { PAGES, groupHas, navGroups } from "./Layout";
 describe("navbar groups", () => {
   const groups = navGroups("Medical-Event-Data-Standard/MEDS-DEV");
 
-  it("has four top-level entries", () => {
+  it("has five top-level entries", () => {
     expect(groups.map((g) => g.label)).toEqual([
       "Overview",
       "Leaderboard",
       "Benchmarks & papers",
       "Contribute",
+      "About",
     ]);
   });
 
