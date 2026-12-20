@@ -68,6 +68,10 @@ export function AboutPage() {
         </h2>
         <p>If you use MEDS-DEV, its results or its recipes, please cite it:</p>
         <CodeBlock text={CITATION} label="BibTeX" />
+        <p className="about__note">
+          <strong>Paper to come.</strong> A MEDS-DEV paper is in preparation; once it is published, please cite it
+          instead, and this entry will be replaced.
+        </p>
         <p className="small muted">Each dataset, task and model page also lists what to cite for that entry.</p>
       </section>
 
