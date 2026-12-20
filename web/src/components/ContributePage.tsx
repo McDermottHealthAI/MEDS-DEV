@@ -220,7 +220,8 @@ export function ContributePage({ registry, rows, repo }: { registry: Registry; r
                       {c.icon && <ChoiceIconView icon={c.icon} />}
                       <span className="contribute__choice-label">
                         {c.primary && <span className="badge badge--primary contribute__usual">Usual next step</span>}
-                        {c.label} →
+                        {c.label}
+                        {"\u00a0→"}
                       </span>
                       {c.help && <span className="contribute__choice-help">{c.help}</span>}
                       {(c.youGet || c.communityGets) && (

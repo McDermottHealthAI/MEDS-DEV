@@ -377,9 +377,9 @@ steps:
   - id: model-compute
     title: How much compute will it take?
     body: |
-      Choose your model, or the closest one in MEDS-DEV if yours has no results yet. The estimate adds, for each
-      selected dataset, its shared steps (e.g. pretraining) once and its median run per task for each selected
-      task, from the job accounting that accepted results carry.
+      Choose your model, or the closest one in MEDS-DEV if yours has no results yet. For each selected dataset, the
+      estimate adds its shared steps (e.g. pretraining) once, plus each selected task's own recorded run (or the
+      mean run, for a task without one), from the job accounting that accepted results carry.
     widget: compute
     links:
       - label: Cost vs performance (leaderboard)
