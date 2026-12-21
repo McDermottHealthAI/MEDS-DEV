@@ -5,6 +5,13 @@ export interface AboutPackage {
   links: { label: string; href: string }[];
 }
 
+/** MEDS-DEV's three principles, from its README; `icon` names one of the About page's icons. */
+export const PRINCIPLES: { icon: "reproducible" | "decentralized" | "extensible"; title: string; text: string }[] = [
+  { icon: "reproducible", title: "Reproducibility first", text: "Every model's training recipe is meant to run on any MEDS dataset, and every task is an [ACES](https://eventstreamaces.readthedocs.io/en/latest/) configuration that can be extracted from any compatible dataset once its data owner maps the predicates it needs. You can take any model listed here and use it as a baseline on your own data." },
+  { icon: "decentralized", title: "Decentralized benchmarking", text: "Health data is fragmented: experiments on a dataset have to be run by the people who can access it, not by model authors. Datasets stay where they are, but results, recipes and insights are shared. A model or task profiled on only some datasets is still welcome, as long as its recipe and definition are public: over time, contributors complete the grid of datasets, tasks and models." },
+  { icon: "extensible", title: "An extensible set of tasks", text: "Health AI has countless prediction targets, and they change as care and needs change. MEDS-DEV keeps a shared, growing repository of task definitions. Adding a task, even one that no dataset supports yet, opens it to comment and refinement, so the community decides together what is worth studying." },
+];
+
 export const LAB = { name: "McDermott Health AI Lab", href: "https://github.com/McDermottHealthAI" };
 
 export const PACKAGES: AboutPackage[] = [

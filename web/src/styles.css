@@ -1252,7 +1252,15 @@ summary code { overflow-wrap: anywhere; }
 .about__people img { border-radius: 50%; }
 .about__title { max-width: 80rem; margin-inline: auto; }
 /* Wide boxes, readable text: paragraphs and lists keep a line length; cards, tables and matrices use the width. */
-.contribute__card > .md > :is(p, ul, ol, h3, h4, blockquote), .contribute__callout, .about__section > .md > :is(p, ul, ol, h3), .about__section > p, .about__section > ul { max-width: 50rem; }
+.contribute__card > .md > :is(p, ul, ol, h3, h4, blockquote), .contribute__callout, .about__section > .md > :is(p, ul, ol, h3), .about__section > p, .about__section > ul:not(.about__packages):not(.about__people) { max-width: 50rem; }
 .contribute__card--start > .md > :is(p, ul, ol) { margin-inline: auto; }
 .about__note { margin-top: 0.75rem; }
 .contribute__fields > .button, .contribute__fields > button { align-self: flex-end; }
+.about__lead .md { font-size: 1.1rem; line-height: 1.65; }
+.about__principles { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.about__principle { padding: 1.1rem 1.25rem; margin: 0; }
+.about__principle h3 { font-size: var(--fs-lg); margin: 0.5rem 0; }
+.about__principle .md > :last-child { margin-bottom: 0; }
+.about__principle-n { color: var(--ifm-color-primary); }
+.about__principle-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--ifm-color-emphasis-100); color: var(--ifm-color-primary); }
+.about__lead .md > p { max-width: 56rem; }
