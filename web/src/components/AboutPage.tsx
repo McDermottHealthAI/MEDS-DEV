@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Info, Mail, Package, Quote, Scale, Users } from "lucide-react";
+import { Blocks, Compass, Info, Mail, Network, Package, Quote, RotateCcw, Scale, Users, Workflow } from "lucide-react";
 import aboutMd from "../content/about.md?raw";
-import { CITATION, CONTRIBUTOR_REPOS, LAB, PACKAGES } from "../content/about";
+import howMd from "../content/about-how.md?raw";
+import { CITATION, CONTRIBUTOR_REPOS, LAB, PACKAGES, PRINCIPLES } from "../content/about";
 import { CONTACT } from "../content/links";
 import { mergeContributors, type Contributor } from "../data/contributors";
 import { CodeBlock } from "./ContributePage";
@@ -15,7 +16,39 @@ export function AboutPage() {
         <h2>
           <Info aria-hidden size={22} /> What MEDS-DEV is
         </h2>
-        <Markdown text={aboutMd} source="README.md" />
+        <div className="about__lead">
+          <Markdown text={aboutMd} source="README.md" />
+        </div>
+      </section>
+
+      <section className="about__section">
+        <h2>
+          <Compass aria-hidden size={22} /> Three principles
+        </h2>
+        <p>What sets MEDS-DEV apart from earlier benchmarks:</p>
+        <ol className="about__principles">
+          {PRINCIPLES.map((p, i) => {
+            const Icon = PRINCIPLE_ICONS[p.icon];
+            return (
+              <li key={p.title} className="card about__principle">
+                <span className="about__principle-icon" aria-hidden>
+                  <Icon size={26} strokeWidth={1.75} />
+                </span>
+                <h3>
+                  <span className="about__principle-n">{i + 1}.</span> {p.title}
+                </h3>
+                <Markdown text={p.text} source="README.md" />
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="about__section">
+        <h2>
+          <Workflow aria-hidden size={22} /> How it works
+        </h2>
+        <Markdown text={howMd} source="README.md" />
       </section>
 
       <section className="about__section">
@@ -128,6 +161,8 @@ export function AboutPage() {
     </div>
   );
 }
+
+const PRINCIPLE_ICONS = { reproducible: RotateCcw, decentralized: Network, extensible: Blocks };
 
 type Loaded = { state: "loading" } | { state: "ok"; people: Contributor[] } | { state: "error" };
 
